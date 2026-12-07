@@ -1,0 +1,2237 @@
+<Window x:Class="OnyxChat.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OnyxChat"
+        Title="OnyxChat"
+        Icon="Assets/OnyxChat.ico"
+        Width="1360" Height="860"
+        MinWidth="1080" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        Closing="Window_Closing"
+        AllowDrop="True"
+        PreviewDragOver="Window_PreviewDragOver"
+        Drop="Window_Drop"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+
+        <!-- Цветной грустный смайлик: WPF не умеет цветные эмодзи, поэтому рисуем векторно. -->
+        <DrawingImage x:Key="SadFaceImage">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Brush>
+                            <RadialGradientBrush GradientOrigin="0.35,0.28" Center="0.5,0.5" RadiusX="0.72" RadiusY="0.72">
+                                <GradientStop Color="#FFF1AC" Offset="0"/>
+                                <GradientStop Color="#FFCE55" Offset="0.55"/>
+                                <GradientStop Color="#F2A227" Offset="1"/>
+                            </RadialGradientBrush>
+                        </GeometryDrawing.Brush>
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="32,32" RadiusX="27" RadiusY="27"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen>
+                            <Pen Brush="#E0912A" Thickness="2"/>
+                        </GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="32,32" RadiusX="27" RadiusY="27"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+
+                    <GeometryDrawing Brush="#5B3A12">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="23,27" RadiusX="3.4" RadiusY="5"/>
+                                <EllipseGeometry Center="41,27" RadiusX="3.4" RadiusY="5"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen>
+                            <Pen Brush="#6B4413" Thickness="2.2" StartLineCap="Round" EndLineCap="Round"/>
+                        </GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="17,23" EndPoint="26,20"/>
+                                <LineGeometry StartPoint="47,23" EndPoint="38,20"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen>
+                            <Pen Brush="#5B3A12" Thickness="3" StartLineCap="Round" EndLineCap="Round"/>
+                        </GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M21,46 C26,38 38,38 43,46"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+
+                    <GeometryDrawing>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#9BD4FF" Offset="0"/>
+                                <GradientStop Color="#3B8FE0" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M45,31 C48,35 48.5,38.5 45.5,40.5 C42.5,38.5 42.5,35 45,31 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+
+                    <GeometryDrawing Brush="#66FFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="22,20" RadiusX="7" RadiusY="4"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <!-- ============ строка чата ============ -->
+        <DataTemplate x:Key="ChatItem">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Grid Width="48" Height="48" VerticalAlignment="Center">
+                    <Border CornerRadius="15" Background="{Binding AvatarKey, Converter={StaticResource AvatarBrush}}"/>
+                    <Border CornerRadius="15" Panel.ZIndex="2" Background="{Binding AvatarUrl, Converter={StaticResource PhotoBrush}}"
+                            Visibility="{Binding AvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                    <TextBlock Text="{Binding Initials}" FontSize="15" FontWeight="SemiBold" Foreground="#EFFFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLobby}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Path Data="M4,17 L11,5 M9,18.5 L16,6.5 M14,20 L21,8"
+                          Stroke="{DynamicResource AmberGradBrush}" StrokeThickness="2.2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="21" Height="20" Stretch="Uniform"
+                          HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLobby}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Grid>
+
+                <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding TimeText}" Style="{StaticResource Tiny}"
+                                   Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="0,3,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Preview}" Foreground="{DynamicResource Text2Brush}" FontSize="12.5"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE74F;" Style="{StaticResource Icon}" FontSize="11"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="0,0,4,0"
+                                       Visibility="{Binding Muted, Converter={StaticResource BoolToVis}}"/>
+                            <Border Background="{DynamicResource AmberBrush}" CornerRadius="9" MinWidth="18" Height="18"
+                                    Padding="5,0" Visibility="{Binding Unread, Converter={StaticResource IntToVis}}">
+                                <TextBlock Text="{Binding Unread}" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource InkBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ============ контакт ============ -->
+        <DataTemplate x:Key="ContactItem">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="40" Height="40">
+                    <Border CornerRadius="13" Background="{Binding AvatarKey, Converter={StaticResource AvatarBrush}}"/>
+                    <Border CornerRadius="13" Panel.ZIndex="2" Background="{Binding AvatarUrl, Converter={StaticResource PhotoBrush}}"
+                            Visibility="{Binding AvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                    <TextBlock Text="{Binding Initials}" FontSize="13" FontWeight="SemiBold" Foreground="#EFFFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Ellipse Width="10" Height="10" Panel.ZIndex="3" Fill="{DynamicResource GreenBrush}"
+                             Stroke="{DynamicResource Panel2Brush}" StrokeThickness="2.5"
+                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                             Visibility="{Binding IsOnline, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource Text3Brush}"
+                               Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding Handle}" FontSize="11" Foreground="{DynamicResource Text3Brush}"
+                               Margin="0,1,0,0" Opacity="0.8"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="&#xE72A;" Style="{StaticResource Icon}" FontSize="12"
+                           Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ============ участник ============ -->
+        <DataTemplate x:Key="MemberItem">
+            <Grid Margin="0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="36" Height="36">
+                    <Border CornerRadius="12" Background="{Binding AvatarKey, Converter={StaticResource AvatarBrush}}"/>
+                    <Border CornerRadius="12" Panel.ZIndex="2" Background="{Binding AvatarUrl, Converter={StaticResource PhotoBrush}}"
+                            Visibility="{Binding AvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                    <TextBlock Text="{Binding Initials}" FontSize="12.5" FontWeight="SemiBold" Foreground="#EFFFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Ellipse Width="10" Height="10" Panel.ZIndex="3" Fill="{DynamicResource GreenBrush}"
+                             Stroke="{DynamicResource PanelBrush}" StrokeThickness="2.5"
+                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                             Visibility="{Binding IsOnline, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"/>
+                        <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="6" Padding="5,1" Margin="7,0,0,0"
+                                VerticalAlignment="Center" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="админ" FontSize="10.5" Foreground="{DynamicResource AmberBrush}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding OnlineText}" FontSize="11.5" Margin="0,1,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource GreenBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- ============ сообщение ============ -->
+        <DataTemplate x:Key="MessageItem">
+            <Grid x:Name="Root" Margin="0,4" HorizontalAlignment="Left" Opacity="0">
+                <Grid.RenderTransform>
+                    <TranslateTransform Y="9"/>
+                </Grid.RenderTransform>
+                <Grid.Triggers>
+                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                 To="0" Duration="0:0:0.24">
+                                    <DoubleAnimation.EasingFunction>
+                                        <CubicEase EasingMode="EaseOut"/>
+                                    </DoubleAnimation.EasingFunction>
+                                </DoubleAnimation>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </EventTrigger>
+                </Grid.Triggers>
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Grid x:Name="Ava" Width="32" Height="32" VerticalAlignment="Top" Margin="0,1,0,0">
+                    <Border CornerRadius="10" Background="{Binding AuthorAvatar, Converter={StaticResource AvatarBrush}}"/>
+                    <TextBlock Text="{Binding AuthorInitials}" FontSize="11.5"
+                               FontWeight="SemiBold" Foreground="#EFFFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+
+                <StackPanel x:Name="Body" Grid.Column="1" Margin="10,0,0,0" MaxWidth="640" HorizontalAlignment="Left">
+                    <TextBlock x:Name="Who" Text="{Binding Author}" Foreground="{DynamicResource Text2Brush}"
+                               FontSize="11.5" Margin="3,0,0,4"/>
+
+                    <Border x:Name="Bubble" Background="{DynamicResource Raise2Brush}" CornerRadius="16,16,16,6"
+                            Padding="12,8" HorizontalAlignment="Left">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Direction="270"
+                                              Opacity="0.28" Color="#FF000000"/>
+                        </Border.Effect>
+                        <StackPanel>
+                            <Image Source="{Binding ImageUrl}" MaxWidth="330" MaxHeight="320" Stretch="Uniform"
+                                   Margin="0,0,0,4" Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}"/>
+
+                            <Border Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}"
+                                    Background="#1AFFFFFF" CornerRadius="14" Padding="8,7" Margin="0,0,0,4"
+                                    HorizontalAlignment="Left" Cursor="Hand"
+                                    MouseLeftButtonUp="AudioBubble_Click" Tag="{Binding AudioUrl}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="38" Height="38">
+                                        <Ellipse Fill="{DynamicResource AmberBrush}"/>
+                                        <TextBlock Text="{Binding AudioPlayGlyph}" Style="{StaticResource Icon}"
+                                                   FontSize="13" Foreground="{DynamicResource InkBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Margin="10,0,4,0" VerticalAlignment="Center" MinWidth="150">
+                                        <ItemsControl ItemsSource="{Binding Waveform}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Rectangle Width="2" Height="{Binding}" Margin="0,0,2,0"
+                                                               RadiusX="1" Fill="{DynamicResource AmberBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding AudioDurationText}" FontSize="11"
+                                                   Foreground="{DynamicResource Text3Brush}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="20"
+                                       Visibility="{Binding IsTextVisible, Converter={StaticResource BoolToVis}}"/>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,0,0">
+                                <TextBlock Text="не отправлено" FontSize="10.5" Foreground="{DynamicResource RedBrush}"
+                                           Margin="0,0,6,0" VerticalAlignment="Center"
+                                           Visibility="{Binding Failed, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding TimeText}" Style="{StaticResource Tiny}"/>
+                                <TextBlock x:Name="Ticks" Text="{Binding TickGlyph}" Style="{StaticResource Icon}"
+                                           FontSize="11" Foreground="{DynamicResource AmberBrush}" Margin="4,0,0,0"
+                                           Opacity="{Binding ReadOpacity}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsOwn}" Value="True">
+                    <Setter TargetName="Root" Property="HorizontalAlignment" Value="Right"/>
+                    <Setter TargetName="Ava" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Body" Property="Margin" Value="0"/>
+                    <Setter TargetName="Bubble" Property="Background" Value="{DynamicResource OwnBubbleBrush}"/>
+                    <Setter TargetName="Bubble" Property="CornerRadius" Value="16,16,6,16"/>
+                    <Setter TargetName="Bubble" Property="HorizontalAlignment" Value="Right"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasAuthor}" Value="False">
+                    <Setter TargetName="Who" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOwn}" Value="False">
+                    <Setter TargetName="Ticks" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+    </Window.Resources>
+
+    <Grid x:Name="Shell">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="72"/>
+            <ColumnDefinition Width="344"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition x:Name="InfoCol" Width="0"/>
+        </Grid.ColumnDefinitions>
+
+        <MediaElement x:Name="AudioPlayer" Volume="1" LoadedBehavior="Manual"
+                      UnloadedBehavior="Manual" Width="1" Height="1" Opacity="0"
+                      IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                      MediaEnded="AudioPlayer_MediaEnded" MediaFailed="AudioPlayer_MediaFailed"/>
+
+        <!-- ================= рейл ================= -->
+        <Border Grid.Column="0" Background="{DynamicResource PanelBrush}">
+            <DockPanel LastChildFill="False" Margin="0,14,0,14" HorizontalAlignment="Center">
+                <Grid DockPanel.Dock="Top" Width="38" Height="38" Margin="0,0,0,16">
+                    <Border CornerRadius="10" Background="{DynamicResource BgBrush}"
+                            BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1"/>
+                    <Path Data="M4,17 L11,5 M9,18.5 L16,6.5 M14,20 L21,8"
+                          Stroke="{DynamicResource AmberGradBrush}" StrokeThickness="2.2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="21" Height="20" Stretch="Uniform"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+
+                <StackPanel DockPanel.Dock="Top">
+                    <RadioButton x:Name="NavChats" Style="{StaticResource RailBtn}" GroupName="Nav"
+                                 IsChecked="True" Click="NavChats_Click" ToolTip="Чаты" Margin="0,0,0,6">
+                        <TextBlock Text="&#xE8BD;" Style="{StaticResource Icon}" FontSize="19"/>
+                    </RadioButton>
+                    <RadioButton x:Name="NavContacts" Style="{StaticResource RailBtn}" GroupName="Nav"
+                                 Click="NavContacts_Click" ToolTip="Контакты" Margin="0,0,0,6">
+                        <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="19"/>
+                    </RadioButton>
+                    <RadioButton x:Name="NavCalls" Style="{StaticResource RailBtn}" GroupName="Nav"
+                                 Click="NavCalls_Click" ToolTip="Звонки">
+                        <TextBlock Text="&#xE717;" Style="{StaticResource Icon}" FontSize="19"/>
+                    </RadioButton>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom">
+                    <RadioButton x:Name="NavSettings" Style="{StaticResource RailBtn}" GroupName="Nav"
+                                 Click="NavSettings_Click" ToolTip="Настройки" Margin="0,0,0,8">
+                        <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" FontSize="18"/>
+                    </RadioButton>
+                    <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="RailAvatar_Click" ToolTip="Профиль">
+                        <Grid Width="32" Height="32">
+                            <Border CornerRadius="16" Background="{Binding Profile.AvatarId, Converter={StaticResource AvatarBrush}}"/>
+                            <Border CornerRadius="16" Panel.ZIndex="2" Background="{Binding Profile.AvatarUrl, Converter={StaticResource PhotoBrush}}"
+                                    Visibility="{Binding Profile.AvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                            <TextBlock Text="{Binding Profile.Initials}" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="#EFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= левая колонка ================= -->
+        <Border Grid.Column="1" Background="{DynamicResource Panel2Brush}"
+                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+
+                <!-- чаты -->
+                <Grid x:Name="ChatsPage" Visibility="{Binding IsChatsPage, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="14,14,14,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Background="{DynamicResource RaiseBrush}" CornerRadius="10"
+                                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Height="38">
+                            <Grid>
+                                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="14"
+                                           Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Left"
+                                           Margin="12,0,0,0"/>
+                                <TextBox x:Name="SearchBox" Background="Transparent" BorderThickness="0"
+                                         Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource AmberBrush}"
+                                         SelectionBrush="{DynamicResource AmberBrush}" FontSize="13.5"
+                                         VerticalContentAlignment="Center" Margin="34,0,50,0"
+                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Поиск" Foreground="{DynamicResource Text3Brush}" FontSize="13.5"
+                                           VerticalAlignment="Center" Margin="35,0,0,0" IsHitTestVisible="False"
+                                           Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource EmptyToVis}}"/>
+                                <TextBlock Text="Ctrl K" Style="{StaticResource Tiny}" Foreground="{DynamicResource Text3Brush}"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,11,0"/>
+                            </Grid>
+                        </Border>
+
+                        <Button Grid.Column="1" Style="{StaticResource IconBtnAccent}" Margin="8,0,0,0"
+                                Click="Compose_Click" ToolTip="Новый чат">
+                            <TextBlock Text="&#xE70F;" Style="{StaticResource Icon}" FontSize="15"/>
+                        </Button>
+                    </Grid>
+
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="14,0,14,10">
+                        <RadioButton x:Name="ChipAll" Style="{StaticResource Chip}" GroupName="Filter" Content="Все"
+                                     IsChecked="True" Tag="Все" Click="Filter_Click" Margin="0,0,6,0"/>
+                        <RadioButton x:Name="ChipUnread" Style="{StaticResource Chip}" GroupName="Filter" Content="Непрочитанные"
+                                     Tag="Непрочитанные" Click="Filter_Click" Margin="0,0,6,0"/>
+                        <RadioButton x:Name="ChipOnline" Style="{StaticResource Chip}" GroupName="Filter" Content="Онлайн"
+                                     Tag="Онлайн" Click="Filter_Click"/>
+                    </StackPanel>
+
+                    <Border Grid.Row="2" Margin="14,0,14,8" Background="{DynamicResource AmberDimBrush}"
+                            BorderBrush="{DynamicResource AmberLineBrush}" BorderThickness="1" CornerRadius="10" Padding="11,8"
+                            Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="13"
+                                       Foreground="{DynamicResource AmberBrush}" Margin="0,0,8,0" VerticalAlignment="Top"/>
+                            <TextBlock Grid.Column="1" Text="{Binding NoticeText}" FontSize="12"
+                                       Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"/>
+                            <Button Grid.Column="2" Style="{StaticResource IconBtn}" Width="20" Height="20"
+                                    Click="DismissNotice_Click" ToolTip="Скрыть">
+                                <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="10"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <ListBox Grid.Row="3" Margin="8,0,8,8" ItemsSource="{Binding VisibleChats}"
+                             SelectedItem="{Binding SelectedChat, Mode=TwoWay}"
+                             ItemTemplate="{StaticResource ChatItem}"
+                             ItemContainerStyle="{StaticResource ChatRow}"
+                             VirtualizingPanel.ScrollUnit="Pixel"/>
+
+                    <Border Grid.Row="4" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
+                            Padding="16,9">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Margin="0,0,8,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource RedBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource GreenBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding ConnectionText}" FontSize="11.5" Foreground="{DynamicResource Text3Brush}"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- контакты -->
+                <Grid x:Name="ContactsPage" Visibility="{Binding IsContactsPage, Converter={StaticResource BoolToVis}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="16,18,16,12">
+                        <StackPanel>
+                            <TextBlock Text="Контакты" FontSize="22" FontWeight="SemiBold"/>
+                            <TextBlock Text="Только те, кого вы добавили" FontSize="12"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button Style="{StaticResource IconBtnAccent}" Width="38" Height="38"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Click="ContactsAdd_Click" ToolTip="Найти контакт">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="16"/>
+                        </Button>
+                    </Grid>
+
+                    <Border Grid.Row="1" Margin="12,0,12,8" Background="{DynamicResource RaiseBrush}"
+                            CornerRadius="12" Padding="10,8"
+                            Visibility="{Binding ContactSearchOpen, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBox x:Name="ContactSearchBox" Style="{StaticResource Field}" Height="40"
+                                         MaxLength="40" Padding="12,0,36,0"
+                                         Text="{Binding ContactQuery, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Ник или @username" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Visibility="{Binding Text, ElementName=ContactSearchBox, Converter={StaticResource EmptyToVis}}"/>
+                                <Button Style="{StaticResource IconBtn}" Width="28" Height="28"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                                        Click="ContactSearchClose_Click" ToolTip="Закрыть поиск">
+                                    <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="11"/>
+                                </Button>
+                            </Grid>
+                            <ListBox Margin="0,6,0,0" MaxHeight="230" ItemsSource="{Binding ContactResults}"
+                                     ItemTemplate="{StaticResource ContactItem}"
+                                     ItemContainerStyle="{StaticResource ChatRow}"
+                                     SelectionChanged="ContactResult_SelectionChanged"/>
+                            <TextBlock Text="Никого не нашли. Проверьте ник или @username."
+                                       FontSize="12" Foreground="{DynamicResource Text3Brush}" Margin="2,8,0,2"
+                                       Visibility="{Binding ShowContactNoResults, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="2">
+                        <ListBox Margin="8,0,8,8" ItemsSource="{Binding Contacts}"
+                                 ItemTemplate="{StaticResource ContactItem}"
+                                 ItemContainerStyle="{StaticResource ChatRow}"
+                                 SelectionChanged="Contacts_SelectionChanged"/>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24"
+                                    Visibility="{Binding ShowContactsEmpty, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="34"
+                                       Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Контактов пока нет" FontSize="14" Foreground="{DynamicResource Text2Brush}"
+                                       HorizontalAlignment="Center" Margin="0,12,0,4"/>
+                            <TextBlock Text="Нажмите «+» и найдите человека по нику или @username"
+                                       FontSize="12" Foreground="{DynamicResource Text3Brush}"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+
+                <!-- звонки -->
+                <Grid x:Name="CallsPage" Visibility="{Binding IsCallsPage, Converter={StaticResource BoolToVis}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
+                        <TextBlock Text="&#xE717;" Style="{StaticResource Icon}" FontSize="34"
+                                   Foreground="{DynamicResource Text3Brush}"/>
+                        <TextBlock Text="Звонков пока нет" FontSize="14" Foreground="{DynamicResource Text2Brush}"
+                                   HorizontalAlignment="Center" Margin="0,12,0,4"/>
+                        <TextBlock Text="Звонки появятся позже" FontSize="12" Foreground="{DynamicResource Text3Brush}"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+
+            </Grid>
+        </Border>
+
+        <!-- ================= переписка ================= -->
+        <Grid Grid.Column="2" Background="{DynamicResource BgBrush}"
+              Visibility="{Binding HasChat, Converter={StaticResource BoolToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Height="94">
+                <Border Background="{Binding SelectedChat.Banner, Converter={StaticResource BannerBrush}}"/>
+                <Border Background="{Binding SelectedChat.BannerUrl, Converter={StaticResource PhotoBrush}}"
+                        Visibility="{Binding SelectedChat.BannerUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                <Border Background="{DynamicResource HeaderScrimBrush}"/>
+                <Border VerticalAlignment="Bottom" Height="1" Background="#1FFFFFFF"/>
+                <Grid Margin="16,0,12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Width="46" Height="46" VerticalAlignment="Center">
+                        <Border CornerRadius="15" Background="{Binding SelectedChat.AvatarKey, Converter={StaticResource AvatarBrush}}"
+                                BorderBrush="#66FFFFFF" BorderThickness="1"/>
+                        <Border CornerRadius="15" Panel.ZIndex="2" Background="{Binding SelectedChat.AvatarUrl, Converter={StaticResource PhotoBrush}}"
+                                BorderBrush="#66FFFFFF" BorderThickness="1"
+                                Visibility="{Binding SelectedChat.AvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                        <TextBlock Text="{Binding SelectedChat.Initials}" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="#FFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedChat.IsLobby}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Path Data="M4,17 L11,5 M9,18.5 L16,6.5 M14,20 L21,8"
+                              Stroke="#FFFFFFFF" StrokeThickness="2.2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="20" Height="19" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedChat.IsLobby}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedChat.Title}" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFFFF"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                            <TextBlock Text="{Binding SelectedChat.Subtitle}" FontSize="12" Foreground="#CCFFFFFF"/>
+                            <TextBlock Text="{Binding SelectedChat.Bio}" FontSize="12" Foreground="#99FFFFFF"
+                                       Margin="8,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="360"
+                                       Visibility="{Binding SelectedChat.Bio, Converter={StaticResource NotEmptyToVis}}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button Style="{StaticResource HeaderIconBtn}" Click="FocusSearch_Click" ToolTip="Поиск по чатам">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="16"/>
+                        </Button>
+                        <Button Style="{StaticResource HeaderIconBtn}" IsEnabled="False" ToolTip="Звонки — позже" Opacity="0.45">
+                            <TextBlock Text="&#xE717;" Style="{StaticResource Icon}" FontSize="16"/>
+                        </Button>
+                        <Button Style="{StaticResource HeaderIconBtn}" Click="InfoToggle_Click" ToolTip="О чате">
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" FontSize="17"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Row="1">
+                <local:ChatBackgroundLayer Preset="{Binding ChatBackgroundView}"/>
+                <Border Background="{Binding ChatBackgroundUrlView, Converter={StaticResource PhotoBrush}}"
+                        Opacity="0.62"
+                        Visibility="{Binding ChatBackgroundUrlView, Converter={StaticResource NotEmptyToVis}}"/>
+                <Border Background="{DynamicResource ChatBgScrim}"
+                        Visibility="{Binding ChatBackgroundUrlView, Converter={StaticResource NotEmptyToVis}}"/>
+
+            <ScrollViewer x:Name="StreamScroll" VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled" Padding="18,10,10,8">
+                <StackPanel Margin="0,0,4,0">
+                    <TextBlock Text="Сегодня" FontSize="11.5" Foreground="{DynamicResource Text3Brush}"
+                               HorizontalAlignment="Center" Margin="0,4,0,10"/>
+
+                    <ItemsControl ItemsSource="{Binding SelectedChat.Messages}"
+                                  ItemTemplate="{StaticResource MessageItem}"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="46,8,0,4"
+                                Visibility="{Binding SelectedChat.IsTyping, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="печатает" FontSize="12" Foreground="{DynamicResource AmberBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Ellipse Style="{StaticResource TypingDot}">
+                            <Ellipse.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.25" To="1"
+                                                             Duration="0:0:0.6" AutoReverse="True" RepeatBehavior="Forever"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Ellipse.Triggers>
+                        </Ellipse>
+                        <Ellipse Style="{StaticResource TypingDot}">
+                            <Ellipse.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.25" To="1"
+                                                             Duration="0:0:0.6" AutoReverse="True" RepeatBehavior="Forever"
+                                                             BeginTime="0:0:0.15"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Ellipse.Triggers>
+                        </Ellipse>
+                        <Ellipse Style="{StaticResource TypingDot}">
+                            <Ellipse.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.25" To="1"
+                                                             Duration="0:0:0.6" AutoReverse="True" RepeatBehavior="Forever"
+                                                             BeginTime="0:0:0.3"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Ellipse.Triggers>
+                        </Ellipse>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                        Visibility="{Binding SelectedChat.Messages.Count, Converter={StaticResource ZeroToVis}}">
+                <Border Width="86" Height="86" CornerRadius="26" HorizontalAlignment="Center"
+                        Background="{DynamicResource RaiseBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                        BorderThickness="1">
+                    <Image Source="Assets/onyx-logo-256.png" Width="50" Height="50"/>
+                </Border>
+                <TextBlock Text="Пока ни одного сообщения" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" Margin="0,16,0,4"/>
+                <TextBlock Text="Напишите первым — начните разговор."
+                           FontSize="12.5" Foreground="{DynamicResource Text2Brush}"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button x:Name="AttachButton" Style="{StaticResource AttachBtn}"
+                            Click="AttachButton_Click">
+                        <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="18"/>
+                    </Button>
+
+                    <Popup x:Name="AttachMenu" PlacementTarget="{Binding ElementName=AttachButton}"
+                           Placement="Top" VerticalOffset="-10" AllowsTransparency="True"
+                           StaysOpen="False" PopupAnimation="Fade">
+                        <Border Background="{DynamicResource Panel2Brush}" BorderBrush="{DynamicResource Stroke2Brush}"
+                                BorderThickness="1" CornerRadius="14" Padding="7">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="26" ShadowDepth="6" Direction="270"
+                                                  Opacity="0.5" Color="#FF000000"/>
+                            </Border.Effect>
+                            <StackPanel Width="228">
+                                <TextBlock Text="ПРИКРЕПИТЬ" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Text3Brush}" Margin="9,5,0,7"/>
+                                <Button Style="{StaticResource MenuAction}" Click="AttachPhotoMenu_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="32" Height="32" CornerRadius="9"
+                                                Background="{DynamicResource AmberDimBrush}">
+                                            <TextBlock Text="&#xEB9F;" Style="{StaticResource Icon}" FontSize="16"
+                                                       Foreground="{DynamicResource AmberBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Фото" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="JPG, PNG, WEBP, BMP" FontSize="10.5"
+                                                       Foreground="{DynamicResource Text3Brush}" Margin="0,1,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource MenuAction}" Click="AttachAudioMenu_Click"
+                                        Margin="0,2,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="32" Height="32" CornerRadius="9"
+                                                Background="{DynamicResource AmberDimBrush}">
+                                            <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="16"
+                                                       Foreground="{DynamicResource AmberBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Аудио" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="MP3, WAV, OGG, M4A" FontSize="10.5"
+                                                       Foreground="{DynamicResource Text3Brush}" Margin="0,1,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <Border Height="1" Background="{DynamicResource StrokeBrush}" Margin="8,7,8,6"/>
+                                <TextBlock Text="Файл можно перетащить прямо в окно чата"
+                                           FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                           TextWrapping="Wrap" Margin="9,0,9,5"/>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+
+                    <Border Grid.Column="1" Background="{DynamicResource RaiseBrush}" CornerRadius="12"
+                            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Height="46" Margin="8,0">
+                        <Grid>
+                            <TextBox x:Name="InputBox" Background="Transparent" BorderThickness="0"
+                                     Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource AmberBrush}"
+                                     SelectionBrush="{DynamicResource AmberBrush}" FontSize="14"
+                                     VerticalContentAlignment="Center" Margin="13,0,42,0"
+                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                     Text="{Binding NewText, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="InputBox_PreviewKeyDown"/>
+                            <TextBlock Text="Сообщение" Foreground="{DynamicResource Text3Brush}" FontSize="14"
+                                       VerticalAlignment="Center" Margin="14,0,0,0" IsHitTestVisible="False"
+                                       Visibility="{Binding Text, ElementName=InputBox, Converter={StaticResource EmptyToVis}}"/>
+                            <Button Style="{StaticResource IconBtn}" Width="30" Height="30" HorizontalAlignment="Right"
+                                    Margin="0,0,7,0" IsEnabled="False" ToolTip="Эмодзи — позже" Opacity="0.45">
+                                <TextBlock Text="&#xE76E;" Style="{StaticResource Icon}" FontSize="15"/>
+                            </Button>
+
+                            <Border x:Name="RecordingBar" Panel.ZIndex="10" Visibility="Collapsed"
+                                    Background="{DynamicResource RaiseBrush}" CornerRadius="12">
+                                <Grid Margin="14,0,6,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="9" Height="9" Fill="{DynamicResource RedBrush}" Margin="0,0,9,0">
+                                            <Ellipse.Triggers>
+                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             From="1" To="0.25" Duration="0:0:0.7"
+                                                                             AutoReverse="True" RepeatBehavior="Forever"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </Ellipse.Triggers>
+                                        </Ellipse>
+                                        <TextBlock x:Name="RecordTimeText" Text="0:00" FontSize="13.5"
+                                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Запись…" FontSize="12.5" Foreground="{DynamicResource Text3Brush}"
+                                                   Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Button Style="{StaticResource IconBtn}" Width="30" Height="30"
+                                            HorizontalAlignment="Right" Click="CancelRecording_Click"
+                                            ToolTip="Отменить запись">
+                                        <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="12"/>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Button x:Name="MicButton" Grid.Column="2" Style="{StaticResource IconBtn}"
+                            Click="Mic_Click" ToolTip="Записать голосовое сообщение">
+                        <TextBlock x:Name="MicGlyph" Text="&#xE720;" Style="{StaticResource Icon}" FontSize="17"/>
+                    </Button>
+
+                    <Button Grid.Column="3" Width="46" Height="46" Margin="8,0,0,0" Click="Send_Click"
+                            Cursor="Hand" Focusable="False" ToolTip="Отправить (Enter)">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="SB" Background="{DynamicResource AmberBrush}" CornerRadius="13">
+                                    <TextBlock Text="&#xE724;" Style="{StaticResource Icon}" FontSize="17"
+                                               Foreground="{DynamicResource InkBrush}"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="SB" Property="Background" Value="{DynamicResource Amber2Brush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="SB" Property="Opacity" Value="0.8"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- пустое состояние -->
+        <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                Background="{DynamicResource Panel2Brush}" BorderBrush="{DynamicResource StrokeBrush}"
+                BorderThickness="1" CornerRadius="24" Padding="44,36"
+                Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVis}}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="34" ShadowDepth="8" Direction="270"
+                                  Opacity="0.35" Color="#FF000000"/>
+            </Border.Effect>
+            <StackPanel>
+                <Border Width="78" Height="78" CornerRadius="24" HorizontalAlignment="Center"
+                        Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource Stroke2Brush}"
+                        BorderThickness="1">
+                    <Image Source="Assets/onyx-logo-256.png" Width="46" Height="46"/>
+                </Border>
+                <TextBlock Text="OnyxChat" FontSize="20" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" Margin="0,18,0,5"/>
+                <TextBlock Text="Выберите чат слева, чтобы начать"
+                           FontSize="12.5" Foreground="{DynamicResource Text2Brush}"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ================= панель чата ================= -->
+        <Border Grid.Column="3" x:Name="InfoPanel" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1,0,0,0" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Grid Height="96">
+                        <Border Background="{Binding SelectedChat.Banner, Converter={StaticResource BannerBrush}}"/>
+                        <Border Background="{Binding SelectedChat.BannerUrl, Converter={StaticResource PhotoBrush}}"
+                                Visibility="{Binding SelectedChat.BannerUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                        <Border Background="{DynamicResource HeaderScrimBrush}"/>
+                    </Grid>
+
+                    <Grid Margin="18,-38,18,0">
+                        <Grid Width="76" Height="76" HorizontalAlignment="Center">
+                            <Border CornerRadius="24" Background="{DynamicResource PanelBrush}"
+                                    BorderBrush="{DynamicResource PanelBrush}" BorderThickness="4"/>
+                            <Border CornerRadius="21" Margin="4" Background="{Binding SelectedChat.AvatarKey, Converter={StaticResource AvatarBrush}}"/>
+                            <Border CornerRadius="21" Margin="4" Panel.ZIndex="2" Background="{Binding SelectedChat.AvatarUrl, Converter={StaticResource PhotoBrush}}"
+                                    Visibility="{Binding SelectedChat.AvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                            <TextBlock Text="{Binding SelectedChat.Initials}" FontSize="24" FontWeight="SemiBold"
+                                       Foreground="#EFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedChat.IsLobby}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Path Data="M4,17 L11,5 M9,18.5 L16,6.5 M14,20 L21,8"
+                                  Stroke="{DynamicResource AmberGradBrush}" StrokeThickness="2.2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="30" Height="28" Stretch="Uniform"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedChat.IsLobby}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </Grid>
+                    </Grid>
+
+                    <TextBlock Text="{Binding SelectedChat.Title}" FontSize="17" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Margin="18,12,18,2" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding SelectedChat.Subtitle}" FontSize="12" Foreground="{DynamicResource Text3Brush}"
+                               HorizontalAlignment="Center" TextAlignment="Center"/>
+
+                    <TextBlock Text="{Binding SelectedChat.Bio}" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="22,10,22,0"
+                               Visibility="{Binding SelectedChat.Bio, Converter={StaticResource NotEmptyToVis}}"/>
+
+                    <Grid Margin="18,18,18,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource GhostBtn}" Margin="0,0,4,0" Click="Mute_Click" ToolTip="Уведомления">
+                            <StackPanel>
+                                <TextBlock Text="&#xE74F;" Style="{StaticResource Icon}" FontSize="16"
+                                           Foreground="{DynamicResource Text2Brush}"/>
+                                <TextBlock Text="Тише" FontSize="11" Foreground="{DynamicResource Text2Brush}"
+                                           HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" Style="{StaticResource GhostBtn}" Margin="4,0,0,0" Click="FocusSearch_Click" ToolTip="Поиск">
+                            <StackPanel>
+                                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="16"
+                                           Foreground="{DynamicResource Text2Brush}"/>
+                                <TextBlock Text="Поиск" FontSize="11" Foreground="{DynamicResource Text2Brush}"
+                                           HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <Grid Margin="20,22,20,6">
+                        <TextBlock Text="Участники" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Text2Brush}"/>
+                        <TextBlock Text="{Binding SelectedChat.Members.Count, StringFormat=Все {0}}"
+                                   FontSize="11.5" Foreground="{DynamicResource Text3Brush}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding SelectedChat.Members}" ItemTemplate="{StaticResource MemberItem}"
+                                  Margin="20,0,20,20"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- ================= вход и регистрация ================= -->
+        <Grid Grid.ColumnSpan="4" Background="{DynamicResource BgBrush}"
+              Visibility="{Binding AuthOpen, Converter={StaticResource BoolToVis}}">
+            <Grid IsHitTestVisible="False">
+                <Ellipse Width="760" Height="760" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-300,-360,0,0">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#1F8FB6D9" Offset="0"/>
+                            <GradientStop Color="#008FB6D9" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+                <Ellipse Width="620" Height="620" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-220,-280">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#14FFFFFF" Offset="0"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+            </Grid>
+
+            <Grid Width="1040" Margin="40">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- брендинг -->
+                <StackPanel VerticalAlignment="Center" Margin="10,0,50,0">
+                    <Grid Width="76" Height="76" HorizontalAlignment="Left">
+                        <Border CornerRadius="20" Background="{DynamicResource Panel2Brush}"
+                                BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1"/>
+                        <Border x:Name="LogoGlow" CornerRadius="20" Background="{DynamicResource AmberDimBrush}" Opacity="0.6">
+                            <Border.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.25" To="0.85"
+                                                             Duration="0:0:2.4" AutoReverse="True" RepeatBehavior="Forever"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Border.Triggers>
+                        </Border>
+                        <Path Data="M4,17 L11,5 M9,18.5 L16,6.5 M14,20 L21,8"
+                              Stroke="{DynamicResource AmberGradBrush}" StrokeThickness="2.4"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Width="38" Height="34" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <TextBlock Text="OnyxChat" FontSize="40" FontWeight="Bold" Margin="0,22,0,6"/>
+                    <TextBlock Text="Тихий, быстрый и по делу. Личные переписки и общий чат — на своём сервере."
+                               FontSize="14.5" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" MaxWidth="430"/>
+
+                    <StackPanel Margin="0,30,0,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource RaiseBrush}">
+                                <TextBlock Text="&#xE8BD;" Style="{StaticResource Icon}" FontSize="14"
+                                           Foreground="{DynamicResource AmberBrush}"/>
+                            </Border>
+                            <TextBlock Text="Личные диалоги и общий чат в реальном времени"
+                                       VerticalAlignment="Center" Margin="11,0,0,0" FontSize="13.5"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource RaiseBrush}">
+                                <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="14"
+                                           Foreground="{DynamicResource AmberBrush}"/>
+                            </Border>
+                            <TextBlock Text="Вход по почте и паролю, подтверждение аккаунта"
+                                       VerticalAlignment="Center" Margin="11,0,0,0" FontSize="13.5"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource RaiseBrush}">
+                                <TextBlock Text="&#xE790;" Style="{StaticResource Icon}" FontSize="14"
+                                           Foreground="{DynamicResource AmberBrush}"/>
+                            </Border>
+                            <TextBlock Text="Темы, аватары, баннеры и живой профиль"
+                                       VerticalAlignment="Center" Margin="11,0,0,0" FontSize="13.5"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border Background="{DynamicResource RaiseBrush}" CornerRadius="10" Padding="12,8"
+                            HorizontalAlignment="Left" Margin="0,34,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource GreenBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ServerHost}" FontSize="12" Foreground="{DynamicResource Text2Brush}"
+                                       Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- карточка -->
+                <Border x:Name="AuthCard" Grid.Column="1" Width="430" Background="{DynamicResource Panel2Brush}"
+                        CornerRadius="24" BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1"
+                        Padding="28,26" VerticalAlignment="Center">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="60" ShadowDepth="0" Opacity="0.45" Color="#000000"/>
+                    </Border.Effect>
+                    <Border.RenderTransform>
+                        <TranslateTransform Y="0"/>
+                    </Border.RenderTransform>
+
+                    <Grid>
+                        <!-- вход -->
+                        <StackPanel Visibility="{Binding IsLogin, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="С возвращением" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Войдите, чтобы продолжить переписку." FontSize="12.5"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="0,4,0,20"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <TextBox x:Name="LoginEmail" Style="{StaticResource Field}" Height="46" MaxLength="120"
+                                         Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="AuthField_PreviewKeyDown"/>
+                                <TextBlock Text="Почта" Foreground="{DynamicResource Text3Brush}" Margin="13,0,0,0"
+                                           VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Visibility="{Binding Text, ElementName=LoginEmail, Converter={StaticResource EmptyToVis}}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,4">
+                                <PasswordBox x:Name="LoginPassword" Style="{StaticResource PasswordField}" Height="46"
+                                             PasswordChanged="LoginPassword_Changed"/>
+                                <TextBlock x:Name="LoginPasswordHint" Text="Пароль" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,10,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+                            <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,10,0,0"
+                                    Visibility="{Binding HasAuthInfo, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+
+                            <Grid Margin="0,14,0,0">
+                                <Button Style="{StaticResource LinkBtn}" Content="Забыли пароль?" Click="Forgot_Click"
+                                        HorizontalAlignment="Left"/>
+                                <Button Style="{StaticResource LinkBtn}" Content="Создать аккаунт" Click="Register_Click"
+                                        HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource StrokeBrush}" Margin="0,18,0,12"/>
+                            <Button Style="{StaticResource LinkBtn}" Click="Server_Click" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE774;" Style="{StaticResource Icon}" FontSize="11"
+                                               Foreground="{DynamicResource Text3Brush}" Margin="0,0,6,0"/>
+                                    <TextBlock Text="{Binding ServerHost}" FontSize="11.5" Foreground="{DynamicResource Text3Brush}"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- второй фактор при входе -->
+                        <StackPanel Visibility="{Binding IsTwoFactor, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Два шага" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Аккаунт защищён. Введите код из приложения-аутентификатора или один из кодов восстановления."
+                                       FontSize="12.5" Foreground="{DynamicResource Text3Brush}"
+                                       Margin="0,4,0,18" TextWrapping="Wrap"/>
+
+                            <TextBox x:Name="TwoFactorLoginCode" Style="{StaticResource Field}" Height="58" MaxLength="18"
+                                     FontFamily="Consolas" FontSize="24" TextAlignment="Center"
+                                     Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="AuthField_PreviewKeyDown"/>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+                            <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthInfo, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+                            <Button Style="{StaticResource LinkBtn}" Content="Назад ко входу" Click="Login_Click"
+                                    HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        </StackPanel>
+
+                        <!-- регистрация -->
+                        <StackPanel Visibility="{Binding IsRegister, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Создать аккаунт" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Почта, пароль и имя. Остальное — в профиле." FontSize="12.5"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="0,4,0,18"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <TextBox x:Name="RegName" Style="{StaticResource Field}" Height="44" MaxLength="24"
+                                         Text="{Binding Nickname, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="AuthField_PreviewKeyDown"/>
+                                <TextBlock Text="Имя" Foreground="{DynamicResource Text3Brush}" Margin="13,0,0,0"
+                                           VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Visibility="{Binding Text, ElementName=RegName, Converter={StaticResource EmptyToVis}}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,10">
+                                <TextBox x:Name="RegEmail" Style="{StaticResource Field}" Height="44" MaxLength="120"
+                                         Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="AuthField_PreviewKeyDown"/>
+                                <TextBlock Text="Почта" Foreground="{DynamicResource Text3Brush}" Margin="13,0,0,0"
+                                           VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Visibility="{Binding Text, ElementName=RegEmail, Converter={StaticResource EmptyToVis}}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,10">
+                                <PasswordBox x:Name="RegPassword" Style="{StaticResource PasswordField}" Height="44"
+                                             PasswordChanged="RegPassword_Changed"/>
+                                <TextBlock x:Name="RegPasswordHint" Text="Пароль" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,2">
+                                <PasswordBox x:Name="RegPassword2" Style="{StaticResource PasswordField}" Height="44"
+                                             PasswordChanged="RegPassword2_Changed"/>
+                                <TextBlock x:Name="RegPassword2Hint" Text="Повторите пароль" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+                            <TextBlock Text="Минимум 8 символов, буквы и цифры." FontSize="11"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="2,6,0,0"/>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,10,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+                            <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,10,0,0"
+                                    Visibility="{Binding HasAuthInfo, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+
+                            <Button Style="{StaticResource LinkBtn}" Content="Уже есть аккаунт? Войти"
+                                    Click="Login_Click" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                        </StackPanel>
+
+                        <!-- подтверждение почты -->
+                        <StackPanel Visibility="{Binding IsConfirm, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Проверьте почту" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource Text3Brush}" Margin="0,4,0,18" TextWrapping="Wrap">
+                                <Run Text="Код отправлен на"/>
+                                <Run Text="{Binding Email, Mode=OneWay}" FontWeight="SemiBold"/>
+                                <Run Text=". Он живёт несколько минут."/>
+                            </TextBlock>
+
+                            <TextBox x:Name="ConfirmCode" Style="{StaticResource Field}" Height="58" MaxLength="6"
+                                     FontFamily="Consolas" FontSize="26" TextAlignment="Center"
+                                     Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" TextChanged="ConfirmCode_TextChanged"/>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+                            <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthInfo, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+                            <Button Style="{StaticResource LinkBtn}" Content="{Binding ResendText}"
+                                    Click="Resend_Click" IsEnabled="{Binding CanResend}"
+                                    HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                            <Button Style="{StaticResource LinkBtn}" Content="Назад ко входу" Click="Login_Click"
+                                    HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        </StackPanel>
+
+                        <!-- профиль после регистрации -->
+                        <ScrollViewer MaxHeight="620" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding IsOnboarding, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Настройте профиль" FontSize="24" FontWeight="SemiBold"/>
+                                <TextBlock Text="Фото, баннер и тема — сразу, до входа в чаты."
+                                           FontSize="12.5" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="0,4,0,14" TextWrapping="Wrap"/>
+
+                                <Grid Height="104">
+                                    <Border CornerRadius="16"
+                                            Background="{Binding DraftBanner, Converter={StaticResource BannerBrush}}"/>
+                                    <Border CornerRadius="16"
+                                            Background="{Binding DraftBannerUrl, Converter={StaticResource PhotoBrush}}"
+                                            Visibility="{Binding DraftBannerUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <Border CornerRadius="16" Background="#2E000000"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                VerticalAlignment="Top" Margin="0,8,8,0">
+                                        <Button Style="{StaticResource HeaderIconBtn}" Width="28" Height="28"
+                                                Click="OnboardingPickBanner_Click" ToolTip="Загрузить фото баннера">
+                                            <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="12"/>
+                                        </Button>
+                                        <Button Style="{StaticResource HeaderIconBtn}" Width="28" Height="28"
+                                                Click="OnboardingClearBanner_Click" ToolTip="Убрать фото баннера"
+                                                Visibility="{Binding HasDraftBannerPhoto, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Width="84" Height="84" HorizontalAlignment="Left" Margin="16,-30,0,0">
+                                    <Border CornerRadius="26" Background="{DynamicResource Panel2Brush}"
+                                            BorderBrush="{DynamicResource Panel2Brush}" BorderThickness="4"/>
+                                    <Border CornerRadius="22" Margin="4"
+                                            Background="{Binding DraftAvatar, Converter={StaticResource AvatarBrush}}"/>
+                                    <Border CornerRadius="22" Margin="4" Panel.ZIndex="2"
+                                            Background="{Binding DraftAvatarUrl, Converter={StaticResource PhotoBrush}}"
+                                            Visibility="{Binding DraftAvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <TextBlock Text="{Binding DraftInitials}" FontSize="26" FontWeight="SemiBold"
+                                               Foreground="#EFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Button Style="{StaticResource IconBtnAccent}" Width="28" Height="28"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-7,-7"
+                                            Click="OnboardingPickAvatar_Click" ToolTip="Загрузить фото аватара">
+                                        <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="12"/>
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock Text="Имя" Style="{StaticResource Section}" Margin="2,12,0,6"/>
+                                <TextBox x:Name="OnbName" Style="{StaticResource Field}" Height="42" MaxLength="24"
+                                         Text="{Binding DraftName, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                <TextBlock Text="О себе" Style="{StaticResource Section}" Margin="2,10,0,6"/>
+                                <TextBox x:Name="OnbBio" Style="{StaticResource Field}" Height="56" MaxLength="200"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                         Text="{Binding DraftBio, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                <TextBlock Text="Тема" Style="{StaticResource Section}" Margin="2,12,0,6"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="OnbThemeOnyx" Style="{StaticResource ThemeSwatch}" Tag="onyx"
+                                                 Background="#07090C" Foreground="#8FB6D9" Click="ThemeSwatch_Click"
+                                                 ToolTip="Сталь" Margin="0,0,6,6" IsChecked="True"/>
+                                    <RadioButton x:Name="OnbThemeMono" Style="{StaticResource ThemeSwatch}" Tag="mono"
+                                                 Background="#08090B" Foreground="#D6D9DE" Click="ThemeSwatch_Click"
+                                                 ToolTip="Монохром" Margin="0,0,6,6"/>
+                                    <RadioButton x:Name="OnbThemeMoss" Style="{StaticResource ThemeSwatch}" Tag="moss"
+                                                 Background="#060A08" Foreground="#7ED9A8" Click="ThemeSwatch_Click"
+                                                 ToolTip="Изумруд" Margin="0,0,6,6"/>
+                                    <RadioButton x:Name="OnbThemeIndigo" Style="{StaticResource ThemeSwatch}" Tag="indigo"
+                                                 Background="#08080D" Foreground="#A6A0F5" Click="ThemeSwatch_Click"
+                                                 ToolTip="Индиго" Margin="0,0,6,6"/>
+                                    <RadioButton x:Name="OnbThemeRose" Style="{StaticResource ThemeSwatch}" Tag="rose"
+                                                 Background="#0B0709" Foreground="#E39AB4" Click="ThemeSwatch_Click"
+                                                 ToolTip="Роза" Margin="0,0,6,6"/>
+                                    <RadioButton x:Name="OnbThemeDay" Style="{StaticResource ThemeSwatch}" Tag="day"
+                                                 Background="#F4F1EA" Foreground="#2F5F82" Click="ThemeSwatch_Click"
+                                                 ToolTip="Светлая" Margin="0,0,6,6"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding DraftThemeHint}" FontSize="11.5"
+                                           Foreground="{DynamicResource Text3Brush}" Margin="2,0,0,0"/>
+
+                                <TextBlock Text="Баннер" Style="{StaticResource Section}" Margin="2,12,0,6"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="OnbBannerAmber" Style="{StaticResource BannerSwatch}" Tag="amber"
+                                                 Background="{StaticResource BannerAmber}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Янтарь" IsChecked="True"/>
+                                    <RadioButton x:Name="OnbBannerSunset" Style="{StaticResource BannerSwatch}" Tag="sunset"
+                                                 Background="{StaticResource BannerSunset}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Закат"/>
+                                    <RadioButton x:Name="OnbBannerMoss" Style="{StaticResource BannerSwatch}" Tag="moss"
+                                                 Background="{StaticResource BannerMoss}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Мох"/>
+                                    <RadioButton x:Name="OnbBannerOcean" Style="{StaticResource BannerSwatch}" Tag="ocean"
+                                                 Background="{StaticResource BannerOcean}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Океан"/>
+                                    <RadioButton x:Name="OnbBannerPlum" Style="{StaticResource BannerSwatch}" Tag="plum"
+                                                 Background="{StaticResource BannerPlum}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Слива"/>
+                                    <RadioButton x:Name="OnbBannerGraphite" Style="{StaticResource BannerSwatch}" Tag="graphite"
+                                                 Background="{StaticResource BannerGraphite}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Графит"/>
+                                    <RadioButton x:Name="OnbBannerRose" Style="{StaticResource BannerSwatch}" Tag="rose"
+                                                 Background="{StaticResource BannerRose}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,6,6" ToolTip="Роза"/>
+                                </WrapPanel>
+
+                                <TextBlock Text="Цвет аватара" Style="{StaticResource Section}" Margin="2,8,0,6"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="OnbAvaSage" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaSage}" Tag="sage" Click="SetSwatch_Click" Margin="0,0,6,0"/>
+                                    <RadioButton x:Name="OnbAvaClay" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaClay}" Tag="clay" Click="SetSwatch_Click" Margin="0,0,6,0"/>
+                                    <RadioButton x:Name="OnbAvaSlate" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaSlate}" Tag="slate" Click="SetSwatch_Click" Margin="0,0,6,0"/>
+                                    <RadioButton x:Name="OnbAvaPlum" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaPlum}" Tag="plum" Click="SetSwatch_Click" Margin="0,0,6,0"/>
+                                    <RadioButton x:Name="OnbAvaSand" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaSand}" Tag="sand" Click="SetSwatch_Click" Margin="0,0,6,0"/>
+                                    <RadioButton x:Name="OnbAvaSteel" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaSteel}" Tag="steel" Click="SetSwatch_Click"
+                                                 Margin="0,0,6,0" IsChecked="True"/>
+                                    <RadioButton x:Name="OnbAvaOnyx" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaOnyx}" Tag="onyx" Click="SetSwatch_Click" Margin="0,0,6,0"/>
+                                    <RadioButton x:Name="OnbAvaAmber" Style="{StaticResource Swatch}" GroupName="OnbSwatch"
+                                                 Background="{StaticResource AvaAmber}" Tag="amber" Click="SetSwatch_Click"/>
+                                </StackPanel>
+
+                                <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                        Visibility="{Binding HasSettingsError, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding SettingsError}" Foreground="{DynamicResource RedBrush}"
+                                               FontSize="12.5" TextWrapping="Wrap"/>
+                                </Border>
+
+                                <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,12,0,0"
+                                        Content="{Binding AuthSubmitText}" Click="OnboardingFinish_Click"
+                                        IsEnabled="{Binding IsSettingsIdle}"/>
+                                <Button Style="{StaticResource LinkBtn}" Content="Пропустить — войти как есть"
+                                        Click="OnboardingSkip_Click" HorizontalAlignment="Center" Margin="0,10,0,4"/>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- забыли пароль -->
+                        <StackPanel Visibility="{Binding IsForgot, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Восстановление" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Пришлём код на почту — по нему зададите новый пароль."
+                                       FontSize="12.5" Foreground="{DynamicResource Text3Brush}" Margin="0,4,0,18"
+                                       TextWrapping="Wrap"/>
+
+                            <Grid Margin="0,0,0,2">
+                                <TextBox x:Name="ForgotEmail" Style="{StaticResource Field}" Height="46" MaxLength="120"
+                                         Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="AuthField_PreviewKeyDown"/>
+                                <TextBlock Text="Почта" Foreground="{DynamicResource Text3Brush}" Margin="13,0,0,0"
+                                           VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Visibility="{Binding Text, ElementName=ForgotEmail, Converter={StaticResource EmptyToVis}}"/>
+                            </Grid>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+                            <Button Style="{StaticResource LinkBtn}" Content="Назад ко входу" Click="Login_Click"
+                                    HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        </StackPanel>
+
+                        <!-- новый пароль -->
+                        <StackPanel Visibility="{Binding IsReset, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Новый пароль" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource Text3Brush}" Margin="0,4,0,16" TextWrapping="Wrap">
+                                <Run Text="Код и новый пароль для"/>
+                                <Run Text="{Binding Email, Mode=OneWay}" FontWeight="SemiBold"/>
+                            </TextBlock>
+
+                            <TextBox x:Name="ResetCode" Style="{StaticResource Field}" Height="54" MaxLength="6"
+                                     FontFamily="Consolas" FontSize="24" TextAlignment="Center" Margin="0,0,0,10"
+                                     Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}"/>
+                            <Grid Margin="0,0,0,2">
+                                <PasswordBox x:Name="ResetPassword" Style="{StaticResource PasswordField}" Height="44"
+                                             PasswordChanged="ResetPassword_Changed"/>
+                                <TextBlock x:Name="ResetPasswordHint" Text="Новый пароль" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+                            <TextBlock Text="Минимум 8 символов, буквы и цифры." FontSize="11"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="2,6,0,0"/>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+                            <Button Style="{StaticResource LinkBtn}" Content="Назад ко входу" Click="Login_Click"
+                                    HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        </StackPanel>
+
+                        <!-- сервер -->
+                        <StackPanel Visibility="{Binding IsOffline, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Подключение" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Укажите адрес сервера OnyxChat." FontSize="12.5"
+                                       Foreground="{DynamicResource Text3Brush}" Margin="0,4,0,18"/>
+
+                            <TextBlock Text="Адрес сервера" FontSize="11.5" Foreground="{DynamicResource Text2Brush}" Margin="2,0,0,6"/>
+                            <TextBox x:Name="ServerBox" Style="{StaticResource Field}" Height="46" MaxLength="200"
+                                     Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="AuthField_PreviewKeyDown"/>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+                            <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="10" Padding="12,9" Margin="0,12,0,0"
+                                    Visibility="{Binding HasAuthInfo, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding AuthInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                           FontSize="12.5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryBtn}" Height="46" Margin="0,16,0,0"
+                                    Content="{Binding AuthSubmitText}" Click="AuthSubmit_Click"
+                                    IsEnabled="{Binding IsAuthIdle}"/>
+                            <Button Style="{StaticResource LinkBtn}" Content="Назад ко входу" Click="Login_Click"
+                                    HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ================= настройки ================= -->
+        <Grid Grid.ColumnSpan="4" Background="#B3000000"
+              Visibility="{Binding SettingsOpen, Converter={StaticResource BoolToVis}}">
+            <Border x:Name="SettingsCard" Width="344" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                    Margin="72,0,0,0" Background="{DynamicResource Panel2Brush}"
+                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,1,0"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="SettingsScale" ScaleX="1" ScaleY="1"/>
+                        <TranslateTransform x:Name="SettingsMove" X="0" Y="0"/>
+                        <TranslateTransform x:Name="SettingsShake" X="0"/>
+                    </TransformGroup>
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="46" ShadowDepth="0" Opacity="0.55" Color="#000000"/>
+                </Border.Effect>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="18,16,12,8">
+                        <TextBlock Text="Настройки" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource IconBtn}" Click="SettingsClose_Click" HorizontalAlignment="Right"
+                                ToolTip="Закрыть">
+                            <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="13"/>
+                        </Button>
+                    </Grid>
+
+                    <Border Grid.Row="1" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1"
+                            Margin="10,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="TabProfile" Style="{StaticResource SettingsTab}" Content="Профиль"
+                                         Tag="profile" IsChecked="True" Click="SettingsTab_Click"/>
+                            <RadioButton x:Name="TabAppearance" Style="{StaticResource SettingsTab}" Content="Оформление"
+                                         Tag="appearance" Click="SettingsTab_Click"/>
+                            <RadioButton x:Name="TabSecurity" Style="{StaticResource SettingsTab}" Content="Безопасность"
+                                         Tag="security" Click="SettingsTab_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="2">
+                        <!-- вкладка: профиль -->
+                        <ScrollViewer x:Name="ProfileTabPanel" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Grid Height="88">
+                                    <Border Background="{Binding DraftBanner, Converter={StaticResource BannerBrush}}"/>
+                                    <Border Background="{Binding DraftBannerUrl, Converter={StaticResource PhotoBrush}}"
+                                            Visibility="{Binding DraftBannerUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <Border Background="#2E000000"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                Margin="0,8,8,0">
+                                        <Button Style="{StaticResource HeaderIconBtn}" Width="28" Height="28"
+                                                Click="PickBanner_Click" ToolTip="Загрузить фото баннера">
+                                            <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="12"/>
+                                        </Button>
+                                        <Button Style="{StaticResource HeaderIconBtn}" Width="28" Height="28"
+                                                Click="ClearBanner_Click" ToolTip="Убрать фото баннера"
+                                                Visibility="{Binding HasDraftBannerPhoto, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" FontSize="12"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="18,-30,18,0" Height="64">
+                                    <Grid Width="64" Height="64" HorizontalAlignment="Left">
+                                        <Border CornerRadius="20" Background="{DynamicResource Panel2Brush}"
+                                                BorderBrush="{DynamicResource Panel2Brush}" BorderThickness="3"/>
+                                        <Border CornerRadius="17" Margin="3"
+                                                Background="{Binding DraftAvatar, Converter={StaticResource AvatarBrush}}"/>
+                                        <Border CornerRadius="17" Margin="3" Panel.ZIndex="2"
+                                                Background="{Binding DraftAvatarUrl, Converter={StaticResource PhotoBrush}}"
+                                                Visibility="{Binding DraftAvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                                        <TextBlock Text="{Binding DraftInitials}" FontSize="21" FontWeight="SemiBold"
+                                                   Foreground="#EFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource IconBtnAccent}" Width="24" Height="24"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6"
+                                                Click="PickAvatar_Click" ToolTip="Загрузить фото аватара">
+                                            <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="11"/>
+                                        </Button>
+                                    </Grid>
+                                </Grid>
+
+                                <StackPanel Margin="18,8,18,0">
+                                    <TextBlock Text="{Binding DraftName}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Profile.Email}" FontSize="11.5" Foreground="{DynamicResource Text3Brush}"
+                                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding DraftBio}" FontSize="11.5" Foreground="{DynamicResource Text2Brush}"
+                                               TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Visibility="{Binding DraftBio, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <Button Style="{StaticResource LinkBtn}" Content="Убрать фото аватара"
+                                            Click="ClearAvatar_Click" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                            Visibility="{Binding HasDraftAvatarPhoto, Converter={StaticResource BoolToVis}}"/>
+
+                                    <TextBlock Text="Имя" Style="{StaticResource Section}" Margin="0,14,0,6"/>
+                                    <TextBox x:Name="SetName" Style="{StaticResource Field}" Height="40" MaxLength="24"
+                                             Text="{Binding DraftName, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                    <TextBlock Text="О себе" Style="{StaticResource Section}" Margin="0,12,0,6"/>
+                                    <TextBox x:Name="SetBio" Style="{StaticResource Field}" Height="76" MaxLength="200"
+                                             AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                             Text="{Binding DraftBio, UpdateSourceTrigger=PropertyChanged}"/>
+
+                                    <TextBlock Text="Цвет аватара" Style="{StaticResource Section}" Margin="0,14,0,7"/>
+                                    <WrapPanel>
+                                        <RadioButton x:Name="SetSwatchSage" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaSage}" Tag="sage" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchClay" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaClay}" Tag="clay" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchSlate" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaSlate}" Tag="slate" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchPlum" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaPlum}" Tag="plum" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchSand" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaSand}" Tag="sand" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchSteel" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaSteel}" Tag="steel" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchOnyx" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaOnyx}" Tag="onyx" Click="SetSwatch_Click" Margin="0,0,6,6"/>
+                                        <RadioButton x:Name="SetSwatchAmber" Style="{StaticResource Swatch}" GroupName="SetSwatch"
+                                                     Background="{StaticResource AvaAmber}" Tag="amber" Click="SetSwatch_Click" Margin="0,0,0,6"/>
+                                    </WrapPanel>
+
+                                    <TextBlock Text="Почта" Style="{StaticResource Section}" Margin="0,10,0,6"/>
+                                    <Border Background="{DynamicResource RaiseBrush}" CornerRadius="10" Padding="10,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Profile.Email}" FontSize="12"
+                                                       Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="185"/>
+                                            <Border Background="{DynamicResource RaiseBrush}" CornerRadius="6"
+                                                    Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="✓" FontSize="10.5" Foreground="{DynamicResource GreenBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource RaiseBrush}" CornerRadius="10" Padding="10,8" Margin="0,12,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="7" Height="7" Fill="{DynamicResource GreenBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ConnectionText}" FontSize="11"
+                                                       Foreground="{DynamicResource Text2Brush}" Margin="7,0,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="Сервер" Style="{StaticResource Section}" Margin="0,14,0,4"/>
+                                    <TextBlock Text="{Binding ServerHost}" FontSize="11" Foreground="{DynamicResource Text3Brush}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <Button Style="{StaticResource DangerBtn}" Content="Выйти из аккаунта"
+                                            Click="Logout_Click" HorizontalAlignment="Left" Padding="0,8" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- вкладка: оформление -->
+                        <ScrollViewer x:Name="AppearanceTabPanel" VerticalScrollBarVisibility="Auto"
+                                      Visibility="Collapsed">
+                            <StackPanel Margin="18,14,18,12">
+                                <TextBlock Text="Тема" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="ThemeOnyx" Style="{StaticResource ThemeSwatch}" Tag="onyx"
+                                                 Background="#07090C" Foreground="#8FB6D9" Click="ThemeSwatch_Click"
+                                                 ToolTip="Сталь" Margin="0,0,7,7" IsChecked="True"/>
+                                    <RadioButton x:Name="ThemeMono" Style="{StaticResource ThemeSwatch}" Tag="mono"
+                                                 Background="#08090B" Foreground="#D6D9DE" Click="ThemeSwatch_Click"
+                                                 ToolTip="Монохром" Margin="0,0,7,7"/>
+                                    <RadioButton x:Name="ThemeMoss" Style="{StaticResource ThemeSwatch}" Tag="moss"
+                                                 Background="#060A08" Foreground="#7ED9A8" Click="ThemeSwatch_Click"
+                                                 ToolTip="Изумруд" Margin="0,0,7,7"/>
+                                    <RadioButton x:Name="ThemeIndigo" Style="{StaticResource ThemeSwatch}" Tag="indigo"
+                                                 Background="#08080D" Foreground="#A6A0F5" Click="ThemeSwatch_Click"
+                                                 ToolTip="Индиго" Margin="0,0,7,7"/>
+                                    <RadioButton x:Name="ThemeRose" Style="{StaticResource ThemeSwatch}" Tag="rose"
+                                                 Background="#0B0709" Foreground="#E39AB4" Click="ThemeSwatch_Click"
+                                                 ToolTip="Роза" Margin="0,0,7,7"/>
+                                    <RadioButton x:Name="ThemeDay" Style="{StaticResource ThemeSwatch}" Tag="day"
+                                                 Background="#F4F1EA" Foreground="#2F5F82" Click="ThemeSwatch_Click"
+                                                 ToolTip="Светлая" Margin="0,0,7,7"/>
+                                </WrapPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <TextBlock Text="{Binding DraftThemeName}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding DraftThemeHint}" FontSize="10.5"
+                                               Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center"
+                                               Margin="7,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+
+                                <TextBlock Text="Баннер" Style="{StaticResource Section}" Margin="0,16,0,8"/>
+                                <WrapPanel>
+                                    <RadioButton x:Name="BannerAmberSwatch" Style="{StaticResource BannerSwatch}" Tag="amber"
+                                                 Background="{StaticResource BannerAmber}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Ночь"/>
+                                    <RadioButton x:Name="BannerSunsetSwatch" Style="{StaticResource BannerSwatch}" Tag="sunset"
+                                                 Background="{StaticResource BannerSunset}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Закат"/>
+                                    <RadioButton x:Name="BannerMossSwatch" Style="{StaticResource BannerSwatch}" Tag="moss"
+                                                 Background="{StaticResource BannerMoss}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Мох"/>
+                                    <RadioButton x:Name="BannerOceanSwatch" Style="{StaticResource BannerSwatch}" Tag="ocean"
+                                                 Background="{StaticResource BannerOcean}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Океан"/>
+                                    <RadioButton x:Name="BannerPlumSwatch" Style="{StaticResource BannerSwatch}" Tag="plum"
+                                                 Background="{StaticResource BannerPlum}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Слива"/>
+                                    <RadioButton x:Name="BannerGraphiteSwatch" Style="{StaticResource BannerSwatch}" Tag="graphite"
+                                                 Background="{StaticResource BannerGraphite}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Графит"/>
+                                    <RadioButton x:Name="BannerRoseSwatch" Style="{StaticResource BannerSwatch}" Tag="rose"
+                                                 Background="{StaticResource BannerRose}" Click="BannerSwatch_Click"
+                                                 Margin="0,0,7,7" ToolTip="Роза"/>
+                                </WrapPanel>
+
+                                <TextBlock Text="Фон чата" Style="{StaticResource Section}" Margin="0,12,0,8"/>
+                                <Border Height="96" CornerRadius="10" ClipToBounds="True" Margin="0,0,0,8"
+                                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                                    <Grid>
+                                        <local:ChatBackgroundLayer Preset="{Binding ChatBackgroundView}"/>
+                                        <Border Background="{Binding ChatBackgroundUrlView, Converter={StaticResource PhotoBrush}}"
+                                                Visibility="{Binding ChatBackgroundUrlView, Converter={StaticResource NotEmptyToVis}}"/>
+                                        <StackPanel VerticalAlignment="Center" Margin="10,0">
+                                            <Border Background="{DynamicResource Raise2Brush}" CornerRadius="9,9,9,3"
+                                                    Padding="9,5" HorizontalAlignment="Left" MaxWidth="190">
+                                                <TextBlock Text="Так будет выглядеть фон" FontSize="10.5"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource OwnBubbleBrush}" CornerRadius="9,9,3,9"
+                                                    Padding="9,5" HorizontalAlignment="Right" Margin="0,6,0,0">
+                                                <TextBlock Text="И ваши сообщения" FontSize="10.5"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="Мягкие" FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="0,0,0,5"/>
+                                <WrapPanel x:Name="SoftBgPanel" Margin="0,0,0,7"/>
+                                <TextBlock Text="Палитра узора" FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="0,0,0,5"/>
+                                <WrapPanel x:Name="PalettePanel" Margin="0,0,0,8"/>
+                                <TextBlock Text="С узором" FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                           Margin="0,0,0,5"/>
+                                <WrapPanel x:Name="PatternBgPanel" Margin="0,0,0,4"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Button Style="{StaticResource GhostBtn}" Content="Своё фото"
+                                            Click="PickChatBackground_Click"/>
+                                    <Button Style="{StaticResource GhostBtn}" Content="Сбросить фон"
+                                            Click="ClearChatBackground_Click" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- вкладка: безопасность -->
+                        <ScrollViewer x:Name="SecurityTabPanel" VerticalScrollBarVisibility="Auto"
+                                      Visibility="Collapsed">
+                            <StackPanel Margin="18,14,18,12">
+                                <TextBlock Text="Пароль" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <PasswordBox x:Name="CurrentPasswordBox" Style="{StaticResource PasswordField}" Height="40"
+                                             PasswordChanged="CurrentPassword_Changed" Margin="0,0,0,8"/>
+                                <PasswordBox x:Name="NewPasswordBox" Style="{StaticResource PasswordField}" Height="40"
+                                             PasswordChanged="NewPassword_Changed"/>
+                                <Button Style="{StaticResource GhostBtn}" Content="Сменить пароль" Click="ChangePassword_Click"
+                                        HorizontalAlignment="Left" Margin="0,10,0,0"/>
+
+                                <Border Background="{DynamicResource RedDimBrush}" CornerRadius="9" Padding="10,8" Margin="0,10,0,0"
+                                        Visibility="{Binding HasSettingsError, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding SettingsError}" Foreground="{DynamicResource RedBrush}"
+                                               FontSize="11.5" TextWrapping="Wrap"/>
+                                </Border>
+                                <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="9" Padding="10,8" Margin="0,10,0,0"
+                                        Visibility="{Binding HasSettingsInfo, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding SettingsInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                               FontSize="11.5" TextWrapping="Wrap"/>
+                                </Border>
+
+                                <Border Background="{DynamicResource Panel2Brush}" CornerRadius="12"
+                                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                                        Padding="13" Margin="0,18,0,0">
+                                    <StackPanel>
+                                        <Grid>
+                                            <StackPanel Margin="0,0,90,0">
+                                                <TextBlock Text="Двухфакторная защита" FontSize="14" FontWeight="SemiBold"/>
+                                                <TextBlock Text="Код из приложения-аутентификатора при каждом входе. Пароля уже недостаточно."
+                                                           FontSize="11" Foreground="{DynamicResource Text2Brush}"
+                                                           TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                    Background="{DynamicResource RaiseBrush}" CornerRadius="8" Padding="8,4">
+                                                <TextBlock Text="{Binding TwoFactorStatusText}" FontSize="10.5"
+                                                           Foreground="{DynamicResource Text2Brush}"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <StackPanel Visibility="{Binding IsTwoFactorOff, Converter={StaticResource BoolToVis}}"
+                                                    Margin="0,12,0,0">
+                                            <Button x:Name="TwoFactorSetupButton" Style="{StaticResource PrimaryBtn}" Content="Подключить 2FA"
+                                                    Click="TwoFactorSetup_Click" HorizontalAlignment="Left"
+                                                    Padding="12,8" IsEnabled="{Binding IsTwoFactorIdle}"/>
+
+                                            <StackPanel Visibility="{Binding TwoFactorSetupOpen, Converter={StaticResource BoolToVis}}"
+                                                        Margin="0,14,0,0">
+                                                <StackPanel>
+                                                    <Border Background="White" CornerRadius="10" Padding="8" HorizontalAlignment="Left">
+                                                        <Image x:Name="TwoFactorQrImage" Width="164" Height="164"
+                                                               SnapsToDevicePixels="True"/>
+                                                    </Border>
+                                                    <TextBlock Text="1. Отсканируйте QR-код в приложении-аутентификаторе."
+                                                               FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                                    <TextBlock Text="2. Введите шестизначный код из приложения ниже."
+                                                               FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                    <TextBlock Text="Подойдёт Google Authenticator, Aegis, 1Password."
+                                                               FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                </StackPanel>
+
+                                                <TextBlock Text="Или добавьте секрет вручную:" FontSize="10.5"
+                                                           Foreground="{DynamicResource Text3Brush}" Margin="0,10,0,4"/>
+                                                <TextBox Text="{Binding TwoFactorSecret, Mode=OneWay}" IsReadOnly="True"
+                                                         Style="{StaticResource Field}" Height="34" FontFamily="Consolas"
+                                                         FontSize="11.5"/>
+                                                <TextBox Style="{StaticResource Field}" Height="40" MaxLength="6"
+                                                         Margin="0,8,0,0" FontFamily="Consolas" FontSize="18"
+                                                         TextAlignment="Center"
+                                                         Text="{Binding TwoFactorCode, UpdateSourceTrigger=PropertyChanged}"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                                    <Button Style="{StaticResource PrimaryBtn}" Content="Включить"
+                                                            Click="TwoFactorEnable_Click" Padding="12,8"
+                                                            IsEnabled="{Binding IsTwoFactorIdle}"/>
+                                                    <Button Style="{StaticResource GhostBtn}" Content="Отмена"
+                                                            Click="TwoFactorCancel_Click" Padding="12,8"
+                                                            Margin="8,0,0,0"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding IsTwoFactorOn, Converter={StaticResource BoolToVis}}"
+                                                    Margin="0,12,0,0">
+                                            <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="10" Padding="10,8"
+                                                    Visibility="{Binding HasTwoFactorRecovery, Converter={StaticResource BoolToVis}}">
+                                                <StackPanel>
+                                                    <TextBlock Text="Коды восстановления" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource Amber2Brush}"/>
+                                                    <TextBox Text="{Binding TwoFactorRecovery, Mode=OneWay}" IsReadOnly="True"
+                                                             AcceptsReturn="True" TextWrapping="Wrap" Height="98"
+                                                             Background="Transparent" BorderThickness="0"
+                                                             Foreground="{DynamicResource TextBrush}" FontFamily="Consolas"
+                                                             FontSize="11.5" Margin="0,6,0,0"
+                                                             VerticalScrollBarVisibility="Auto"/>
+                                                    <Button Style="{StaticResource LinkBtn}" Content="Скопировать коды"
+                                                            Click="TwoFactorCopy_Click" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <TextBlock Text="Отключение: текущий пароль и код из приложения."
+                                                       FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                                       TextWrapping="Wrap" Margin="0,8,0,6"/>
+                                            <PasswordBox x:Name="TwoFactorPasswordBox" Style="{StaticResource PasswordField}"
+                                                         Height="38" PasswordChanged="TwoFactorPassword_Changed"/>
+                                            <TextBox Style="{StaticResource Field}" Height="38" MaxLength="18"
+                                                     Margin="0,8,0,0" FontFamily="Consolas" FontSize="15"
+                                                     Text="{Binding TwoFactorCode, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <Button Style="{StaticResource DangerBtn}" Content="Отключить 2FA"
+                                                    Click="TwoFactorDisable_Click" HorizontalAlignment="Left"
+                                                    Padding="12,8" Margin="0,10,0,0"
+                                                    IsEnabled="{Binding IsTwoFactorIdle}"/>
+                                        </StackPanel>
+
+                                        <Border Background="{DynamicResource RedDimBrush}" CornerRadius="9" Padding="10,8" Margin="0,10,0,0"
+                                                Visibility="{Binding HasTwoFactorError, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding TwoFactorError}" Foreground="{DynamicResource RedBrush}"
+                                                       FontSize="11.5" TextWrapping="Wrap"/>
+                                        </Border>
+                                        <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="9" Padding="10,8" Margin="0,10,0,0"
+                                                Visibility="{Binding HasTwoFactorInfo, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding TwoFactorInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                                       FontSize="11.5" TextWrapping="Wrap"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="{DynamicResource RedDimBrush}" CornerRadius="12" Padding="13" Margin="0,18,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Удаление аккаунта" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource RedBrush}"/>
+                                        <TextBlock Text="Профиль, фото, переписка и настройки исчезнут навсегда. Код подтверждения придёт на почту аккаунта."
+                                                   FontSize="11" Foreground="{DynamicResource Text2Brush}"
+                                                   TextWrapping="Wrap" Margin="0,6,0,10"/>
+
+                                        <StackPanel Visibility="{Binding DeleteIdleVisible, Converter={StaticResource BoolToVis}}">
+                                            <Button Style="{StaticResource DangerBtn}" Content="Удалить аккаунт"
+                                                    Click="DeleteAccount_Click" HorizontalAlignment="Left" Padding="10,8"
+                                                    IsEnabled="{Binding IsDeleteIdle}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <Border Grid.Row="3" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
+                            Padding="14,10" Background="{DynamicResource Panel2Brush}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Style="{StaticResource GhostBtn}" Content="Отмена" Click="SettingsCancel_Click"
+                                    HorizontalAlignment="Left" Padding="9,8"/>
+                            <TextBlock x:Name="UnsavedHint" Grid.Column="1" Text="Не сохранено" FontSize="10.5"
+                                       Foreground="{DynamicResource Amber2Brush}" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" Margin="0,0,8,0" Visibility="Collapsed"/>
+                            <Button Grid.Column="2" Style="{StaticResource PrimaryBtn}" Content="Сохранить"
+                                    Click="SettingsSave_Click" IsEnabled="{Binding IsSettingsIdle}" Padding="12,8"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+
+        <!-- ================= удаление аккаунта: полноэкранная страница ================= -->
+        <Grid Grid.ColumnSpan="4" Panel.ZIndex="100" Background="{DynamicResource BgBrush}"
+              Visibility="{Binding DeleteFlowOpen, Converter={StaticResource BoolToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1" Padding="30,15">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource RedDimBrush}">
+                            <Path Data="M7,8 L17,8 M10,8 L10,5 L14,5 L14,8 M8.5,8 L9.3,19 L14.7,19 L15.5,8"
+                                  Stroke="{DynamicResource RedBrush}" StrokeThickness="1.7"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Stretch="Uniform" Width="18" Height="18"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Удаление аккаунта" FontSize="18" FontWeight="SemiBold"
+                                   Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource GhostBtn}" Content="Закрыть" HorizontalAlignment="Right"
+                            Height="36" Padding="16,0" Click="DeleteCancel_Click"/>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <Grid MaxWidth="1080" Margin="48,36,48,48" HorizontalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.92*"/>
+                        <ColumnDefinition Width="1.08*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- левая колонка: объяснение и шаги -->
+                    <StackPanel Margin="0,0,56,0">
+                        <Image Source="{StaticResource SadFaceImage}" Width="64" Height="64"
+                               HorizontalAlignment="Left"/>
+                        <TextBlock Text="Удаление аккаунта" FontSize="34" FontWeight="Bold"
+                                   TextWrapping="Wrap" Margin="0,18,0,0"/>
+                        <TextBlock Text="Профиль, фото, переписка и настройки исчезнут навсегда. Восстановить аккаунт после удаления нельзя."
+                                   FontSize="13.5" Foreground="{DynamicResource Text2Brush}"
+                                   TextWrapping="Wrap" LineHeight="21" Margin="0,12,0,0"/>
+
+                        <StackPanel Margin="0,30,0,0">
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Panel2Brush}"
+                                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                    <TextBlock Text="1" FontSize="12.5" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Код из письма" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Подтвердим, что это действительно вы." FontSize="12"
+                                               Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Panel2Brush}"
+                                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                    <TextBlock Text="2" FontSize="12.5" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Проверка" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Прочитайте предупреждение и подождите отсчёт." FontSize="12"
+                                               Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource RedDimBrush}"
+                                        BorderBrush="{DynamicResource RedBrush}" BorderThickness="1" VerticalAlignment="Top">
+                                    <TextBlock Text="3" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource RedBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Удаление" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource RedBrush}"/>
+                                    <TextBlock Text="Три нажатия «Далее» — и аккаунт удалён навсегда." FontSize="12"
+                                               Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource RedDimBrush}" CornerRadius="12" Padding="14,12" Margin="0,30,0,0">
+                            <TextBlock FontSize="12" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"
+                                       Text="Удалить аккаунт можно только после подтверждения по почте. Если передумали — закройте эту страницу, данные останутся на месте."/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- правая колонка: форма -->
+                    <Border Grid.Column="1" Background="{DynamicResource Panel2Brush}" CornerRadius="18"
+                            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" Padding="30,26"
+                            VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Подтверждение" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <TextBlock Text="Безопасность превыше всего — поэтому мы просим код и несколько подтверждений."
+                                       FontSize="12" Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap"
+                                       Margin="0,0,0,18"/>
+
+                            <!-- шаг 1: код из письма -->
+                            <StackPanel Visibility="{Binding DeleteCodeVisible, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Код из письма" Style="{StaticResource Section}" Margin="0,0,0,6"/>
+                                <TextBlock Text="Мы отправили код на почту аккаунта. Введите его ниже — так мы убедимся, что это действительно вы."
+                                           FontSize="12" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"
+                                           Margin="0,0,0,10"/>
+                                <TextBox x:Name="DeleteCodeBox" Style="{StaticResource Field}" Height="46" MaxLength="6"
+                                         FontSize="18" Text="{Binding DeleteCode, UpdateSourceTrigger=PropertyChanged}"/>
+                                <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="9" Padding="11,9" Margin="0,10,0,0"
+                                        Visibility="{Binding HasDeleteInfo, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding DeleteInfo}" Foreground="{DynamicResource Amber2Brush}"
+                                               FontSize="11.5" TextWrapping="Wrap"/>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Style="{StaticResource PrimaryBtn}" Content="Подтвердить код" Height="42"
+                                            Padding="18,0" Click="DeleteVerify_Click" IsEnabled="{Binding IsDeleteIdle}"/>
+                                    <Button Style="{StaticResource GhostBtn}" Content="Отмена" Height="42"
+                                            Padding="18,0" Click="DeleteCancel_Click" Margin="9,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- шаг 2: предупреждение -->
+                            <StackPanel Visibility="{Binding DeleteWarningVisible, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Предупреждение" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <Border Background="{DynamicResource RaiseBrush}" CornerRadius="12" Padding="14,12">
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
+                                               Text="Все данные будут удалены безвозвратно: профиль, фотографии, переписка и настройки. Восстановить аккаунт после этого нельзя."/>
+                                </Border>
+                                <TextBlock Text="{Binding DeleteCountdownText}" FontSize="12"
+                                           Foreground="{DynamicResource Amber2Brush}" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding DeletePressHint}" FontSize="12"
+                                           Foreground="{DynamicResource Text2Brush}" Margin="0,4,0,0"/>
+
+                                <!-- последние 5 секунд: удержание -->
+                                <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="12" Padding="14,12" Margin="0,12,0,0"
+                                        Visibility="{Binding DeleteRetentionVisible, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="{StaticResource SadFaceImage}" Width="22" Height="22"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Останьтесь с нами" FontSize="15" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Amber2Brush}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Удаление начнётся через несколько секунд. Если передумали — нажмите «Остаться». По желанию расскажите, что вам не понравилось."
+                                                   FontSize="11.5" Foreground="{DynamicResource Text2Brush}"
+                                                   TextWrapping="Wrap" Margin="0,5,0,8"/>
+                                        <TextBox Style="{StaticResource Field}" Height="64" MaxLength="1000"
+                                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                                 Text="{Binding DeleteFeedback, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <Button Style="{StaticResource PrimaryBtn}" Height="42"
+                                                Padding="20,0" Click="StayWithUs_Click" HorizontalAlignment="Left"
+                                                Margin="0,10,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Остаться" VerticalAlignment="Center"/>
+                                                <Image Source="{StaticResource SadFaceImage}" Width="18" Height="18"
+                                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Style="{StaticResource DangerBtn}" Content="{Binding DeleteNextText}" Height="42"
+                                            Background="{DynamicResource RedDimBrush}"
+                                            Padding="20,0" Click="DeleteNext_Click" IsEnabled="{Binding CanPressDelete}"/>
+                                    <Button Style="{StaticResource GhostBtn}" Content="Отмена" Height="42"
+                                            Padding="18,0" Click="DeleteCancel_Click" Margin="9,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- шаг 0: форма только открылась / ошибка отправки -->
+                            <StackPanel Visibility="{Binding DeleteIdleVisible, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Подтверждение по почте" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                                <TextBlock Text="Нажмите «Отправить код» — мы пришлём шестизначный код на почту аккаунта. Затем введите его здесь, прочитайте предупреждение и подтвердите удаление."
+                                           FontSize="12" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Style="{StaticResource DangerBtn}" Content="Отправить код" Height="42"
+                                            Background="{DynamicResource RedDimBrush}"
+                                            Padding="20,0" Click="DeleteAccount_Click" IsEnabled="{Binding IsDeleteIdle}"/>
+                                    <Button Style="{StaticResource GhostBtn}" Content="Закрыть" Height="42"
+                                            Padding="18,0" Click="DeleteCancel_Click" Margin="9,0,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Background="{DynamicResource RedDimBrush}" CornerRadius="9" Padding="11,9" Margin="0,14,0,0"
+                                    Visibility="{Binding HasDeleteError, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding DeleteError}" Foreground="{DynamicResource RedBrush}"
+                                           FontSize="11.5" TextWrapping="Wrap"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+
+        <!-- ================= загрузка ================= -->
+        <Grid Grid.ColumnSpan="4" Background="{DynamicResource BgBrush}"
+              Visibility="{Binding IsBooting, Converter={StaticResource BoolToVis}}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid Width="82" Height="82">
+                    <Border CornerRadius="22" Background="{DynamicResource Panel2Brush}"
+                            BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1"/>
+                    <Border x:Name="BootGlow" CornerRadius="22" Background="{DynamicResource AmberDimBrush}" Opacity="0.3">
+                        <Border.Triggers>
+                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.15" To="0.9"
+                                                         Duration="0:0:1.4" AutoReverse="True" RepeatBehavior="Forever"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Border.Triggers>
+                    </Border>
+                    <Path Data="M4,17 L11,5 M9,18.5 L16,6.5 M14,20 L21,8"
+                          Stroke="{DynamicResource AmberGradBrush}" StrokeThickness="2.4"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Width="40" Height="36" Stretch="Uniform"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Text="OnyxChat" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,18,0,4"/>
+                <TextBlock Text="Подключение к серверу…" FontSize="12" Foreground="{DynamicResource Text3Brush}"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ================= тост ================= -->
+        <Border Grid.ColumnSpan="4" x:Name="ToastBar" Background="{DynamicResource Raise2Brush}"
+                BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1" CornerRadius="12"
+                Padding="16,10" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,26"
+                Visibility="{Binding HasToast, Converter={StaticResource BoolToVis}}">
+            <Border.RenderTransform>
+                <TranslateTransform Y="12"/>
+            </Border.RenderTransform>
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Opacity" Value="1"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasToast}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1"
+                                                         Duration="0:0:0.18"/>
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                         From="12" To="0" Duration="0:0:0.26">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding ToastText}" FontSize="12.5"/>
+        </Border>
+
+    </Grid>
+</Window>

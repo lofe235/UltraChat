@@ -7,7 +7,7 @@ const path = require('node:path');
 const MAX_EMAIL_LENGTH = 254;
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_COOLDOWN_MS = 60 * 1000;
-const DEFAULT_MAX_PER_HOUR = 5;
+const DEFAULT_MAX_PER_HOUR = 20;
 const DEFAULT_MAX_ATTEMPTS = 5;
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -144,7 +144,7 @@ class EmailAuth {
     return null;
   }
 
-  async requestCode({ email, device }) {
+  async requestCode({ email, device, purpose }) {
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) {
       return { ok: false, status: 400, error: 'invalid_email' };
@@ -177,7 +177,7 @@ class EmailAuth {
     this.save();
 
     try {
-      await this.mailer.sendCode({ to: normalized, code, device });
+      await this.mailer.sendCode({ to: normalized, code, device, purpose });
     } catch (err) {
       delete this.codes[key];
       this.save();

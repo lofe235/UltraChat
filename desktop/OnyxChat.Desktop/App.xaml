@@ -1,0 +1,1235 @@
+<Application x:Class="OnyxChat.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OnyxChat"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+
+        <local:AvatarBrushConverter x:Key="AvatarBrush"/>
+        <local:BannerBrushConverter x:Key="BannerBrush"/>
+        <local:ChatBackgroundBrushConverter x:Key="ChatBgBrush"/>
+        <local:PhotoBrushConverter x:Key="PhotoBrush"/>
+        <local:IntToVisibilityConverter x:Key="IntToVis"/>
+        <local:ZeroToVisibilityConverter x:Key="ZeroToVis"/>
+        <local:EmptyToCollapsedConverter x:Key="NotEmptyToVis"/>
+        <local:EmptyToVisibleConverter x:Key="EmptyToVis"/>
+        <local:InvertBoolConverter x:Key="InvertBool"/>
+        <local:BoolToOpacityConverter x:Key="BoolToOpacity"/>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- ================= палитра (заменяется ThemeManager) ================= -->
+        <SolidColorBrush x:Key="BgBrush" Color="#08080A"/>
+        <SolidColorBrush x:Key="PanelBrush" Color="#0E0E11"/>
+        <SolidColorBrush x:Key="Panel2Brush" Color="#131317"/>
+        <SolidColorBrush x:Key="RaiseBrush" Color="#18181D"/>
+        <SolidColorBrush x:Key="Raise2Brush" Color="#1F1F25"/>
+        <SolidColorBrush x:Key="StrokeBrush" Color="#22222A"/>
+        <SolidColorBrush x:Key="Stroke2Brush" Color="#2C2C36"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F4F2ED"/>
+        <SolidColorBrush x:Key="Text2Brush" Color="#A5A29A"/>
+        <SolidColorBrush x:Key="Text3Brush" Color="#6D6A63"/>
+        <SolidColorBrush x:Key="AmberBrush" Color="#8FB6D9"/>
+        <SolidColorBrush x:Key="Amber2Brush" Color="#B9D9F6"/>
+        <SolidColorBrush x:Key="AmberDimBrush" Color="#228FB6D9"/>
+        <SolidColorBrush x:Key="AmberHoverBrush" Color="#338FB6D9"/>
+        <SolidColorBrush x:Key="AmberLineBrush" Color="#528FB6D9"/>
+        <SolidColorBrush x:Key="GreenBrush" Color="#4FD18B"/>
+        <SolidColorBrush x:Key="RedBrush" Color="#F2555A"/>
+        <SolidColorBrush x:Key="RedDimBrush" Color="#22F2555A"/>
+        <SolidColorBrush x:Key="InkBrush" Color="#17120A"/>
+
+        <LinearGradientBrush x:Key="OwnBubbleBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#3A2A15" Offset="0"/>
+            <GradientStop Color="#271E11" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="AmberGradBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#B9D9F6" Offset="0"/>
+            <GradientStop Color="#5B86B0" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="HeaderScrimBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#B8000000" Offset="0"/>
+            <GradientStop Color="#66000000" Offset="0.5"/>
+            <GradientStop Color="#26000000" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- ================= баннеры (детализированные) ================= -->
+        <DrawingBrush x:Key="BannerAmber" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="900,300">
+                                <GradientStop Color="#9FC4E8" Offset="0"/>
+                                <GradientStop Color="#3E5A75" Offset="0.55"/>
+                                <GradientStop Color="#101C2A" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#22D8E9FF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="705,92" RadiusX="132" RadiusY="132"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#B8EAF6FF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="705,92" RadiusX="58" RadiusY="58"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#20FFFFFF" Thickness="1.6"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="705,92" EndPoint="470,20"/>
+                                <LineGeometry StartPoint="705,92" EndPoint="560,-20"/>
+                                <LineGeometry StartPoint="705,92" EndPoint="900,-10"/>
+                                <LineGeometry StartPoint="705,92" EndPoint="900,170"/>
+                                <LineGeometry StartPoint="705,92" EndPoint="470,170"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#33202E3F">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,214 C120,176 216,246 336,206 C456,166 552,236 696,202 C782,182 850,200 900,188 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#552A4A66">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,254 C150,224 258,272 396,248 C534,224 636,268 776,244 C828,235 868,248 900,240 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#0EFFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,96 L900,-40 L900,24 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="BannerSunset" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,300">
+                                <GradientStop Color="#1B1730" Offset="0"/>
+                                <GradientStop Color="#4A2B4C" Offset="0.5"/>
+                                <GradientStop Color="#92506A" Offset="0.82"/>
+                                <GradientStop Color="#D98C9A" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#40FFD9E6">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="450,212" RadiusX="120" RadiusY="120"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#C4FFE8EF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="450,212" RadiusX="62" RadiusY="62"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#1EFFFFFF" Thickness="1.2"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="60,70" EndPoint="240,70"/>
+                                <LineGeometry StartPoint="110,104" EndPoint="330,104"/>
+                                <LineGeometry StartPoint="30,140" EndPoint="210,140"/>
+                                <LineGeometry StartPoint="640,60" EndPoint="840,60"/>
+                                <LineGeometry StartPoint="690,96" EndPoint="860,96"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#44201528">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,238 C118,210 214,258 330,232 C446,206 548,258 664,232 C762,210 844,236 900,224 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#5C4A2340">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,268 C150,246 250,284 390,262 C530,240 640,278 790,256 C836,249 872,258 900,252 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="BannerMoss" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="900,300">
+                                <GradientStop Color="#D6EA9C" Offset="0"/>
+                                <GradientStop Color="#8DB95C" Offset="0.45"/>
+                                <GradientStop Color="#3A5C2C" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#24FFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M120,0 L320,0 L120,300 L-80,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#1AFFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M260,0 L380,0 L180,300 L60,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#2EFFFFFF" Thickness="1.4"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="520,42" EndPoint="760,42"/>
+                                <LineGeometry StartPoint="560,80" EndPoint="800,80"/>
+                                <LineGeometry StartPoint="600,118" EndPoint="840,118"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#30304A1C">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,226 C130,192 226,250 350,214 C474,178 580,240 700,210 C792,188 852,206 900,196 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#4A233A18">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,262 C160,236 260,276 400,252 C540,228 650,266 800,242 C842,236 876,244 900,240 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#33E9F5C2" Thickness="2"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,64 C90,28 170,92 260,58 C350,24 430,88 520,54 C610,20 690,84 780,50 C822,34 864,52 900,38"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="BannerOcean" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,300">
+                                <GradientStop Color="#0E2238" Offset="0"/>
+                                <GradientStop Color="#2A648E" Offset="0.5"/>
+                                <GradientStop Color="#6FB6D8" Offset="0.78"/>
+                                <GradientStop Color="#9FD6E8" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#30FFFFFF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="760,66" RadiusX="86" RadiusY="86"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#B8EAF6FF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="760,66" RadiusX="38" RadiusY="38"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#26FFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="120,54" RadiusX="1.8" RadiusY="1.8"/>
+                                <EllipseGeometry Center="210,96" RadiusX="1.4" RadiusY="1.4"/>
+                                <EllipseGeometry Center="320,40" RadiusX="1.7" RadiusY="1.7"/>
+                                <EllipseGeometry Center="430,88" RadiusX="1.3" RadiusY="1.3"/>
+                                <EllipseGeometry Center="560,36" RadiusX="1.6" RadiusY="1.6"/>
+                                <EllipseGeometry Center="640,104" RadiusX="1.2" RadiusY="1.2"/>
+                                <EllipseGeometry Center="860,120" RadiusX="1.5" RadiusY="1.5"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#301A3E5C">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,214 C90,190 160,232 250,214 C340,196 410,236 500,218 C590,200 660,238 750,220 C810,208 866,224 900,216 L900,300 L0,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#3A2E6E9A">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,250 C110,226 190,264 300,246 C410,228 490,266 600,248 C710,230 790,266 900,248 L900,300 L0,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#55E8F7FF" Thickness="2"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <PathGeometry Figures="M0,190 C90,166 160,208 250,190 C340,172 410,212 500,194 C590,176 660,214 750,196 C810,184 866,200 900,192"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="BannerPlum" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="900,300">
+                                <GradientStop Color="#3A1E52" Offset="0"/>
+                                <GradientStop Color="#7A4A96" Offset="0.5"/>
+                                <GradientStop Color="#C79BE8" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#22FFFFFF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="640,86" RadiusX="150" RadiusY="150"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#66F1E0FF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="640,86" RadiusX="52" RadiusY="52"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#30FFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="120,50" RadiusX="1.8" RadiusY="1.8"/>
+                                <EllipseGeometry Center="230,88" RadiusX="1.4" RadiusY="1.4"/>
+                                <EllipseGeometry Center="330,36" RadiusX="1.6" RadiusY="1.6"/>
+                                <EllipseGeometry Center="450,76" RadiusX="1.3" RadiusY="1.3"/>
+                                <EllipseGeometry Center="820,44" RadiusX="1.5" RadiusY="1.5"/>
+                                <EllipseGeometry Center="760,140" RadiusX="1.2" RadiusY="1.2"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#4A2A1440">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,200 L110,120 L210,186 L330,90 L470,196 L590,132 L700,206 L820,150 L900,196 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#5C1E0E30">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,252 L140,196 L280,250 L430,198 L580,254 L730,204 L900,250 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#14FFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,110 L900,-30 L900,40 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="BannerGraphite" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="900,300">
+                                <GradientStop Color="#5A616E" Offset="0"/>
+                                <GradientStop Color="#343A44" Offset="0.5"/>
+                                <GradientStop Color="#1A1D23" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#14FFFFFF" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="0,60" EndPoint="900,60"/>
+                                <LineGeometry StartPoint="0,120" EndPoint="900,120"/>
+                                <LineGeometry StartPoint="0,180" EndPoint="900,180"/>
+                                <LineGeometry StartPoint="0,240" EndPoint="900,240"/>
+                                <LineGeometry StartPoint="150,0" EndPoint="150,300"/>
+                                <LineGeometry StartPoint="300,0" EndPoint="300,300"/>
+                                <LineGeometry StartPoint="450,0" EndPoint="450,300"/>
+                                <LineGeometry StartPoint="600,0" EndPoint="600,300"/>
+                                <LineGeometry StartPoint="750,0" EndPoint="750,300"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#2EFFFFFF">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,210 L150,140 L300,206 L450,120 L600,212 L760,150 L900,212 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#668FB6D9" Thickness="2"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,238 C130,214 220,258 340,234 C460,210 560,254 690,230 C790,212 850,230 900,222"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#5C12151A">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,262 C170,240 280,276 430,256 C580,236 690,272 820,252 C850,247 878,252 900,250 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="BannerRose" Viewbox="0,0,900,300" ViewboxUnits="Absolute" Stretch="UniformToFill">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,900,300"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="900,300">
+                                <GradientStop Color="#7A2C48" Offset="0"/>
+                                <GradientStop Color="#C4557A" Offset="0.5"/>
+                                <GradientStop Color="#FFA6BE" Offset="1"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#26FFFFFF">
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="230,110" RadiusX="120" RadiusY="120"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#33FFFFFF" Thickness="1.4"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="230,110" RadiusX="78" RadiusY="78"/>
+                                <EllipseGeometry Center="230,110" RadiusX="118" RadiusY="118"/>
+                                <EllipseGeometry Center="230,110" RadiusX="160" RadiusY="160"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#33FFE3EC">
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="660,88" RadiusX="26" RadiusY="10"/>
+                                <EllipseGeometry Center="720,60" RadiusX="22" RadiusY="9"/>
+                                <EllipseGeometry Center="780,96" RadiusX="18" RadiusY="8"/>
+                                <EllipseGeometry Center="700,132" RadiusX="24" RadiusY="9"/>
+                                <EllipseGeometry Center="820,150" RadiusX="16" RadiusY="7"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#3A3A0F20">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,222 C140,192 240,248 370,218 C500,188 600,246 730,216 C820,196 870,214 900,206 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#4A66122F">
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,300 L0,258 C160,236 270,272 410,250 C550,228 660,268 800,246 C844,240 876,248 900,244 L900,300 Z"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <!-- ================= фоны чатов (узоры) ================= -->
+        <LinearGradientBrush x:Key="ChatBgScrim" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#0A000000" Offset="0"/>
+            <GradientStop Color="#33000000" Offset="0.55"/>
+            <GradientStop Color="#7A000000" Offset="1"/>
+        </LinearGradientBrush>
+
+        <DrawingBrush x:Key="ChatBgGrid" TileMode="Tile" Viewport="0,0,44,44"
+                      ViewportUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,44,44"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#0BFFFFFF" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="0,0.5" EndPoint="44,0.5"/>
+                                <LineGeometry StartPoint="0.5,0" EndPoint="0.5,44"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#248FB6D9">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="0.5,0.5" RadiusX="1" RadiusY="1"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="ChatBgDots" TileMode="Tile" Viewport="0,0,26,26"
+                      ViewportUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,26,26"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#248FB6D9">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="13,13" RadiusX="1" RadiusY="1"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="ChatBgWaves" TileMode="Tile" Viewport="0,0,48,22"
+                      ViewportUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,48,22"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#128FB6D9" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,11 C12,3 24,3 36,11 C40,14.5 44,14.5 48,11"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#0C8FB6D9" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <PathGeometry Figures="M0,0 C12,-8 24,-8 36,0 C40,3.5 44,3.5 48,0"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="ChatBgLattice" TileMode="Tile" Viewport="0,0,36,36"
+                      ViewportUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,36,36"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#0FFFFFFF" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="0,18" EndPoint="18,0"/>
+                                <LineGeometry StartPoint="18,0" EndPoint="36,18"/>
+                                <LineGeometry StartPoint="36,18" EndPoint="18,36"/>
+                                <LineGeometry StartPoint="18,36" EndPoint="0,18"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#248FB6D9">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="18,18" RadiusX="1.1" RadiusY="1.1"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="ChatBgContour" TileMode="Tile" Viewport="0,0,72,72"
+                      ViewportUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,72,72"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#0FFFFFFF" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="36,36" RadiusX="9" RadiusY="6"/>
+                                <EllipseGeometry Center="36,36" RadiusX="18" RadiusY="12"/>
+                                <EllipseGeometry Center="36,36" RadiusX="27" RadiusY="18"/>
+                                <EllipseGeometry Center="36,36" RadiusX="36" RadiusY="24"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#228FB6D9">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="36,36" RadiusX="1.2" RadiusY="1.2"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+        <DrawingBrush x:Key="ChatBgDiag" TileMode="Tile" Viewport="0,0,28,28"
+                      ViewportUnits="Absolute" Stretch="None">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#080B10">
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,28,28"/></GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Pen><Pen Brush="#0BFFFFFF" Thickness="1"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Geometry>
+                            <GeometryGroup>
+                                <LineGeometry StartPoint="-4,32" EndPoint="32,-4"/>
+                                <LineGeometry StartPoint="10,38" EndPoint="38,10"/>
+                            </GeometryGroup>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+
+
+        <!-- ================= аватары ================= -->
+        <LinearGradientBrush x:Key="AvaSage" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#61705B" Offset="0"/>
+            <GradientStop Color="#333C31" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaClay" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#7D5B47" Offset="0"/>
+            <GradientStop Color="#403026" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaSlate" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#526075" Offset="0"/>
+            <GradientStop Color="#2B3340" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaPlum" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#6C5369" Offset="0"/>
+            <GradientStop Color="#382B37" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaSand" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#7E6B4D" Offset="0"/>
+            <GradientStop Color="#413728" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaSteel" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#56616B" Offset="0"/>
+            <GradientStop Color="#2B3238" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaOnyx" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4A4A55" Offset="0"/>
+            <GradientStop Color="#1B1B21" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaAmber" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#5E86B0" Offset="0"/>
+            <GradientStop Color="#2A4157" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AvaInitials" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#5A5A66" Offset="0"/>
+            <GradientStop Color="#26262E" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- ================= типографика ================= -->
+        <Style TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+
+        <Style x:Key="Icon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        </Style>
+
+        <Style x:Key="Muted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+        </Style>
+
+        <Style x:Key="Tiny" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+        </Style>
+
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- ================= прокрутка ================= -->
+        <Style x:Key="ScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="B" CornerRadius="4" Background="{DynamicResource Stroke2Brush}" Margin="2"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Text3Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ControlTemplate x:Key="VerticalScrollBar" TargetType="ScrollBar">
+            <Grid Background="Transparent">
+                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Opacity="0" Focusable="False" IsTabStop="False"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource ScrollThumbStyle}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Opacity="0" Focusable="False" IsTabStop="False"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
+
+        <ControlTemplate x:Key="HorizontalScrollBar" TargetType="ScrollBar">
+            <Grid Background="Transparent">
+                <Track x:Name="PART_Track" IsDirectionReversed="False">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Opacity="0" Focusable="False" IsTabStop="False"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb Style="{StaticResource ScrollThumbStyle}"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Opacity="0" Focusable="False" IsTabStop="False"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="MinWidth" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template" Value="{StaticResource VerticalScrollBar}"/>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="10"/>
+                    <Setter Property="Template" Value="{StaticResource HorizontalScrollBar}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="ScrollViewer">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
+        <!-- ================= кнопки ================= -->
+        <Style x:Key="IconBtn" TargetType="Button">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="10">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource RaiseBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raise2Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HeaderIconBtn" TargetType="Button" BasedOn="{StaticResource IconBtn}">
+            <Setter Property="Foreground" Value="#EFFFFFFF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="10">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#26FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#3DFFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="IconBtnAccent" TargetType="Button" BasedOn="{StaticResource IconBtn}">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="{DynamicResource AmberDimBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="11">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource AmberHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Amber2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource AmberLineBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryBtn" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="18,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Amber2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GhostBtn" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource RaiseBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raise2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="AttachBtn" TargetType="Button" BasedOn="{StaticResource IconBtn}">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Background" Value="{DynamicResource RaiseBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+            <Setter Property="ToolTip" Value="Прикрепить фото или аудио"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="11"
+                                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raise2Brush}"/>
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource AmberLineBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MenuAction" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Padding" Value="7,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource RaiseBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raise2Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource RedBrush}"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource RedDimBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="B" Property="Opacity" Value="0.38"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="LinkBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Amber2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= навигация и чипы ================= -->
+        <Style x:Key="RailBtn" TargetType="RadioButton">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="12">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource RaiseBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource AmberDimBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="13,0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Background" Value="{DynamicResource RaiseBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raise2Brush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource AmberDimBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChatRow" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="B" Background="Transparent" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Border x:Name="Accent" Width="3" CornerRadius="2" Visibility="Collapsed"
+                                        Background="{DynamicResource AmberBrush}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="0,6"/>
+                                <ContentPresenter HorizontalAlignment="Stretch" Margin="8,0,0,0"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource RaiseBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raise2Brush}"/>
+                                <Setter TargetName="Accent" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= поля ввода ================= -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource RaiseBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="10"
+                                BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="12,9" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource AmberLineBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PasswordField" TargetType="PasswordBox">
+            <Setter Property="Background" Value="{DynamicResource RaiseBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="PasswordBox">
+                        <Border x:Name="B" Background="{TemplateBinding Background}" CornerRadius="10"
+                                BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="12,9" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource AmberLineBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= списки и подсказки ================= -->
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="{DynamicResource Raise2Brush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Stroke2Brush}"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= выбор аватара ================= -->
+        <Style x:Key="Swatch" TargetType="RadioButton">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border x:Name="Ring" CornerRadius="15" BorderThickness="2" BorderBrush="Transparent"/>
+                            <Border CornerRadius="12" Margin="4" Background="{TemplateBinding Background}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Amber2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Stroke2Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= вкладки настроек ================= -->
+        <Style x:Key="SettingsTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Underline" Height="2" CornerRadius="1" Background="Transparent"
+                                    VerticalAlignment="Bottom" Margin="0,0,0,-1"/>
+                            <ContentPresenter Margin="13,12,13,11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Underline" Property="Background" Value="{DynamicResource Amber2Brush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= выбор темы ================= -->
+        <Style x:Key="ThemeSwatch" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Width="54" Height="38">
+                            <Border x:Name="Ring" CornerRadius="13" BorderThickness="2" BorderBrush="Transparent"/>
+                            <Border CornerRadius="10" Margin="3" Background="{TemplateBinding Background}"
+                                    BorderBrush="#33000000" BorderThickness="1">
+                                <Grid Margin="6">
+                                    <Border Height="6" CornerRadius="3" Background="{TemplateBinding Foreground}"
+                                            VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="16"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Amber2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Stroke2Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= выбор баннера ================= -->
+        <Style x:Key="BannerSwatch" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Width="64" Height="38">
+                            <Border x:Name="Ring" CornerRadius="13" BorderThickness="2" BorderBrush="Transparent"/>
+                            <Border CornerRadius="10" Margin="3" Background="{TemplateBinding Background}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Amber2Brush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Stroke2Brush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= выбор фона чата ================= -->
+        <Style x:Key="ChatBgSwatch" TargetType="RadioButton" BasedOn="{StaticResource BannerSwatch}">
+            <Setter Property="Width" Value="78"/>
+            <Setter Property="Height" Value="46"/>
+        </Style>
+
+        <!-- ================= пульсирующие точки «печатает» ================= -->
+        <Style x:Key="TypingDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="5"/>
+            <Setter Property="Height" Value="5"/>
+            <Setter Property="Fill" Value="{DynamicResource AmberBrush}"/>
+            <Setter Property="Margin" Value="0,0,3,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Opacity" Value="0.35"/>
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <TranslateTransform Y="0"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </Application.Resources>
+</Application>

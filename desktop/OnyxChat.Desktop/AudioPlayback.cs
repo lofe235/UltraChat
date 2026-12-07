@@ -1,0 +1,137 @@
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using NAudio.Wave;
+
+namespace OnyxChat;
+
+/// <summary>
+/// Проигрывание голосовых через NAudio. MediaElement в WPF часто не может
+/// открыть WAV по HTTPS, поэтому файл сначала скачивается в локальный кэш,
+/// а затем играется тем же движком, которым пишется микрофон.
+/// </summary>
+public sealed class AudioPlayback : IDisposable
+{
+    private static readonly HttpClient Http = new()
+    {
+        Timeout = TimeSpan.FromSeconds(45),
+    };
+
+    private WaveOutEvent? _output;
+    private AudioFileReader? _reader;
+    private string _url = "";
+
+    public bool IsPlaying => _output?.PlaybackState == PlaybackState.Playing;
+    public TimeSpan Duration => _reader?.TotalTime ?? TimeSpan.Zero;
+
+    public event Action<bool>? StateChanged;
+    public event Action? Ended;
+    public event Action<string>? Failed;
+
+    public async Task ToggleAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            Failed?.Invoke("Пустая ссылка на аудио.");
+            return;
+        }
+
+        if (string.Equals(_url, url, StringComparison.Ordinal) && _reader != null)
+        {
+            if (_output?.PlaybackState == PlaybackState.Playing)
+            {
+                _output.Pause();
+                StateChanged?.Invoke(false);
+            }
+            else
+            {
+                _output?.Play();
+                StateChanged?.Invoke(true);
+            }
+            return;
+        }
+
+        StopInternal();
+
+        try
+        {
+            var path = await CacheAsync(url).ConfigureAwait(true);
+            var reader = new AudioFileReader(path);
+            var output = new WaveOutEvent { DesiredLatency = 120 };
+
+            output.PlaybackStopped += (_, _) =>
+            {
+                if (!ReferenceEquals(_reader, reader)) return;
+                if (reader.Position >= reader.Length - 1)
+                {
+                    StateChanged?.Invoke(false);
+                    Ended?.Invoke();
+                }
+            };
+
+            output.Init(reader);
+            _reader = reader;
+            _output = output;
+            _url = url;
+            output.Play();
+            StateChanged?.Invoke(true);
+        }
+        catch (Exception ex)
+        {
+            StopInternal();
+            Failed?.Invoke(ex.Message);
+        }
+    }
+
+    public void Stop()
+    {
+        StopInternal();
+        StateChanged?.Invoke(false);
+    }
+
+    private void StopInternal()
+    {
+        try { _output?.Stop(); } catch { /* ignore */ }
+        _output?.Dispose();
+        _output = null;
+        _reader?.Dispose();
+        _reader = null;
+        _url = "";
+    }
+
+    private static async Task<string> CacheAsync(string url)
+    {
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "OnyxChat",
+            "audio-cache");
+        Directory.CreateDirectory(dir);
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url))).ToLowerInvariant();
+        var extension = ".mp3";
+        try
+        {
+            var parsed = new Uri(url);
+            var ext = Path.GetExtension(parsed.AbsolutePath);
+            if (ext is ".wav" or ".mp3" or ".ogg" or ".m4a" or ".aiff") extension = ext;
+        }
+        catch
+        {
+            // оставим mp3
+        }
+
+        var file = Path.Combine(dir, hash + extension);
+        if (File.Exists(file) && new FileInfo(file).Length > 0) return file;
+
+        var bytes = await Http.GetByteArrayAsync(url).ConfigureAwait(false);
+        if (bytes.Length == 0) throw new InvalidOperationException("Пустой аудиофайл.");
+
+        var temp = file + ".tmp";
+        await File.WriteAllBytesAsync(temp, bytes).ConfigureAwait(false);
+        File.Move(temp, file, overwrite: true);
+        return file;
+    }
+
+    public void Dispose() => StopInternal();
+}

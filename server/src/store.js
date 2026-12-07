@@ -139,7 +139,7 @@ class Store {
     }
   }
 
-  createUser({ deviceId, nickname, avatarId, creator, email }) {
+  createUser({ deviceId, nickname, avatarId, creator, email, passwordHash }) {
     const id = crypto.randomBytes(9).toString('base64url');
     const token = crypto.randomBytes(32).toString('base64url');
     const ts = Date.now();
@@ -150,8 +150,14 @@ class Store {
       nickname,
       displayName: displayName(nickname, !!creator),
       avatarId,
+      avatarUrl: '',
       creator: !!creator,
       model: '',
+      passwordHash: String(passwordHash || ''),
+      emailVerifiedAt: 0,
+      theme: 'onyx',
+      banner: 'amber',
+      bio: '',
       tokenHash: hashToken(token),
       createdAt: ts,
       lastSeenAt: ts,

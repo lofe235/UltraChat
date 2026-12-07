@@ -281,8 +281,62 @@ test('media upload + image message by path', async () => {
   await clientB.close();
 });
 
-test('legacy base64 image still works', async () => {
-  const alice = await register('Алиса Base64');
+test('media upload + audio message by path', async () => {
+  const alice = await register('Алиса Аудио');
+  const bob = await register('Боб Аудио');
+
+  const wav = Buffer.concat([
+    Buffer.from('RIFF'),
+    Buffer.from([0, 0, 0, 0]),
+    Buffer.from('WAVE'),
+    Buffer.from([0, 0, 0, 0]),
+  ]);
+
+  const upload = await fetch(`${base}/api/media?token=${encodeURIComponent(alice.token)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'audio/wav' },
+    body: wav,
+  });
+  const uploaded = await upload.json();
+  assert.equal(upload.status, 200, JSON.stringify(uploaded));
+  assert.equal(uploaded.kind, 'audio');
+  assert.match(uploaded.path, /^\/media\/[a-z0-9_-]+\.wav$/);
+
+  const served = await fetch(`${base}${uploaded.path}`);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'audio/wav');
+  assert.deepEqual(Buffer.from(await served.arrayBuffer()), wav);
+
+  const clientA = await connect(alice);
+  const clientB = await connect(bob);
+  clientA.send({
+    type: 'chat',
+    id: 'audio-1',
+    to: bob.userId,
+    kind: 'audio',
+    media: uploaded.path,
+    text: '',
+    ts: Date.now(),
+  });
+
+  const received = await clientB.next('chat', (f) => f.id === 'audio-1');
+  assert.equal(received.kind, 'audio');
+  assert.equal(received.audio, uploaded.path);
+  assert.equal(received.image, null);
+  const ack = await clientA.next('ack', (f) => f.id === 'audio-1');
+  assert.equal(ack.delivered, true);
+
+  const historyResponse = await fetch(
+    `${base}/api/history?peer=${alice.userId}&token=${encodeURIComponent(bob.token)}`,
+  );
+  const history = await historyResponse.json();
+  assert.equal(history.messages[0].audio, uploaded.path);
+
+  await clientA.close();
+  await clientB.close();
+});
+
+test('legacy base64 image still works', async () => {  const alice = await register('Алиса Base64');
   const bob = await register('Боб Base64');
   const clientA = await connect(alice);
   const clientB = await connect(bob);
@@ -869,4 +923,47 @@ test('admin can delete an account and all its messages', async () => {
   assert.equal(missing.status, 404);
 
   await clientA.close();
+});
+
+test('chat background preset and photo round trip', async () => {
+  const alice = await register('Алиса Фон');
+  const patch = async (body) => {
+    const response = await fetch(`${base}/api/me`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${alice.token}` },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, data: await response.json() };
+  };
+
+  const preset = await patch({ chatBackground: 'ocean' });
+  assert.equal(preset.status, 200, JSON.stringify(preset.data));
+  assert.equal(preset.data.chatBackground, 'ocean');
+  assert.equal(preset.data.chatBackgroundUrl, '');
+
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  );
+  const upload = await fetch(`${base}/api/media`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${alice.token}` },
+    body: png,
+  });
+  const uploaded = await upload.json();
+  assert.equal(upload.status, 200, JSON.stringify(uploaded));
+
+  const photo = await patch({ chatBackgroundUrl: uploaded.path });
+  assert.equal(photo.status, 200, JSON.stringify(photo.data));
+  assert.equal(photo.data.chatBackground, '');
+  assert.equal(photo.data.chatBackgroundUrl, uploaded.path);
+
+  const bad = await patch({ chatBackgroundUrl: '/media/missing.jpg' });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.data.error, 'bad_chat_background');
+
+  const cleared = await patch({ chatBackgroundUrl: '' });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.data.chatBackground, '');
+  assert.equal(cleared.data.chatBackgroundUrl, '');
 });

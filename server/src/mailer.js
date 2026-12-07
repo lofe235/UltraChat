@@ -15,10 +15,61 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
+// Код показываем слитно: в Gmail пробел мешает скопировать его целиком.
 function prettyCode(code) {
-  const digits = String(code || '').replace(/\D/g, '');
-  if (digits.length === 6) return `${digits.slice(0, 3)} ${digits.slice(3)}`;
-  return digits;
+  return String(code || '').replace(/\D/g, '');
+}
+
+const LOGO_CID = 'onyx-logo@onyxchat.local';
+
+/** Тексты письма зависят от назначения кода. */
+function purposeText(purpose) {
+  switch (String(purpose || 'login').toLowerCase()) {
+    case 'delete':
+      return {
+        title: 'Удаление аккаунта OnyxChat',
+        preheader: 'Код подтверждения удаления',
+        intro: 'Вы запросили код для удаления аккаунта.',
+        subject: 'код подтверждения удаления аккаунта',
+        textTitle: 'OnyxChat — подтверждение удаления аккаунта',
+        warning: 'Если это были не вы — проигнорируйте письмо, аккаунт останется на месте.',
+      };
+    case 'register':
+      return {
+        title: 'Подтверждение почты OnyxChat',
+        preheader: 'Код подтверждения регистрации',
+        intro: 'Вы запросили код для подтверждения почты.',
+        subject: 'код подтверждения регистрации',
+        textTitle: 'OnyxChat — подтверждение регистрации',
+        warning: 'Если это были не вы — просто проигнорируйте письмо.',
+      };
+    default:
+      return {
+        title: 'Вход в OnyxChat',
+        preheader: 'Ваш код входа',
+        intro: 'Вы запросили код для входа.',
+        subject: 'код входа в OnyxChat',
+        textTitle: 'OnyxChat — вход по коду',
+        warning: 'Если это были не вы — просто проигнорируйте письмо.',
+      };
+  }
+}
+
+/** Логотип читаем один раз и вкладываем в письмо, а не ссылкой на GitHub. */
+function loadLogo() {
+  const candidates = [
+    path.join(__dirname, '..', 'email', 'logo.png'),
+    path.join(__dirname, '..', '..', 'email', 'logo.png'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const content = fs.readFileSync(candidate);
+      if (content && content.length) return content;
+    } catch {
+      /* пробуем следующий путь */
+    }
+  }
+  return null;
 }
 
 function formatRequestTime(date, timeZone) {
@@ -37,40 +88,44 @@ function formatRequestTime(date, timeZone) {
 }
 
 /** Простой текстовый вариант: нужен старым клиентам и для доставляемости. */
-function renderText({ code, ttlMinutes, device, time, siteUrl }) {
+function renderText({ code, ttlMinutes, device, time, siteUrl, purpose }) {
+  const copy = purposeText(purpose);
   return [
-    'UltraChat — вход по коду',
+    copy.textTitle,
     '',
     `Ваш код: ${code}`,
     `Код действует ${ttlMinutes} минут.`,
     '',
     `Запрос: ${device} · ${time}`,
     '',
-    'Если это были не вы — просто проигнорируйте письмо.',
-    'Никому не сообщайте код: сотрудники UltraChat никогда его не спрашивают.',
+    copy.warning,
+    'Никому не сообщайте код: сотрудники OnyxChat никогда его не спрашивают.',
     '',
     siteUrl,
   ].join('\n');
 }
 
-function fallbackHtml({ codePretty, ttlMinutes, device, time, year, siteUrl }) {
+function fallbackHtml({ code, ttlMinutes, device, time, year, siteUrl, hasLogo, title, warning }) {
   return `<!DOCTYPE html>
 <html lang="ru"><body style="margin:0;padding:32px 12px;background:#eef2f8;font-family:Segoe UI,Arial,sans-serif;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef2f8;">
 <tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"
   style="width:560px;max-width:560px;background:#070c18;border-radius:24px;border:1px solid #1d2b47;overflow:hidden;">
-<tr><td colspan="2" style="padding:32px 36px 0;font-size:24px;font-weight:700;color:#f8fafc;">UltraChat</td></tr>
-<tr><td colspan="2" style="padding:20px 36px 0;font-size:28px;font-weight:700;color:#f8fafc;">Вход в UltraChat</td></tr>
+<tr><td colspan="2" style="padding:32px 36px 0;">
+  ${hasLogo ? '<img src="cid:onyx-logo@onyxchat.local" width="52" height="52" alt="OnyxChat" style="display:inline-block;vertical-align:middle;width:52px;height:52px;border-radius:14px;border:0;">' : ''}
+  <span style="display:inline-block;vertical-align:middle;padding-left:${hasLogo ? '12px' : '0'};font-size:24px;font-weight:700;color:#f8fafc;">OnyxChat</span>
+</td></tr>
+<tr><td colspan="2" style="padding:20px 36px 0;font-size:28px;font-weight:700;color:#f8fafc;">${escapeHtml(title)}</td></tr>
 <tr><td colspan="2" style="padding:22px 36px 0;">
-  <div style="background:#0d1729;border:1px solid #27405f;border-radius:18px;padding:26px 18px;text-align:center;font-family:Consolas,monospace;font-size:42px;font-weight:700;color:#7dd3fc;letter-spacing:6px;">${escapeHtml(codePretty)}</div>
+  <div style="background:#0d1729;border:1px solid #27405f;border-radius:18px;padding:26px 18px;text-align:center;font-family:Consolas,monospace;font-size:42px;font-weight:700;color:#7dd3fc;letter-spacing:0;">${escapeHtml(code)}</div>
 </td></tr>
 <tr><td colspan="2" style="padding:22px 36px 0;font-size:15px;line-height:1.6;color:#9fb0c9;">
   Код действует ${escapeHtml(ttlMinutes)} минут. Запрос: ${escapeHtml(device)} · ${escapeHtml(time)}.
 </td></tr>
 <tr><td colspan="2" style="padding:26px 36px 34px;font-size:12px;line-height:1.7;color:#64748b;">
-  Если это были не вы — просто проигнорируйте письмо. Никому не сообщайте код.<br>
-  <a href="${escapeHtml(siteUrl)}" style="color:#38bdf8;text-decoration:none;">${escapeHtml(siteUrl)}</a> · © ${escapeHtml(year)} UltraChat
+  Если это были не вы — ${escapeHtml(warning || 'просто проигнорируйте письмо.')} Никому не сообщайте код.<br>
+  <a href="${escapeHtml(siteUrl)}" style="color:#38bdf8;text-decoration:none;">${escapeHtml(siteUrl)}</a> · © ${escapeHtml(year)} OnyxChat
 </td></tr>
 </table>
 </td></tr></table>
@@ -87,6 +142,9 @@ function renderHtml(template, values) {
     '{{TIME}}': values.time,
     '{{YEAR}}': values.year,
     '{{SITE_URL}}': values.siteUrl,
+    '{{TITLE}}': values.title || 'Вход в OnyxChat',
+    '{{PREHEADER}}': values.preheader || 'Ваш код входа',
+    '{{INTRO}}': values.intro || 'Вы запросили код для входа.',
   };
   for (const [token, value] of Object.entries(map)) {
     html = html.split(token).join(escapeHtml(value));
@@ -163,7 +221,7 @@ function createMailer(options = {}) {
       : String(pick('SMTP_SECURE', 'secure') || (port === 465 ? '1' : '')) === '1';
     const user = String(pick('SMTP_USER', 'user') || gmailUser).trim();
     const pass = String(pick('SMTP_PASS', 'GMAIL_APP_PASSWORD', 'pass')).replace(/\s+/g, '');
-    const fromName = String(pick('fromName', 'MAIL_FROM_NAME') || 'UltraChat').trim();
+    const fromName = String(pick('fromName', 'MAIL_FROM_NAME') || 'OnyxChat').trim();
     const fromEmail = String(pick('from', 'MAIL_FROM') || user || '').trim();
     // relay — локальный SMTP хостинга: без логина и пароля, только хост.
     const mode = String(pick('mode') || (user && pass ? 'smtp' : host ? 'relay' : '')).trim();
@@ -211,8 +269,10 @@ function createMailer(options = {}) {
     return transporter;
   }
 
-  function buildMessage({ to, code, device, now }) {
+  function buildMessage({ to, code, device, now, purpose }) {
     const config = resolve();
+    const logo = loadLogo();
+    const copy = purposeText(purpose);
     const values = {
       code: String(code),
       codePretty: prettyCode(code),
@@ -221,32 +281,54 @@ function createMailer(options = {}) {
       time: formatRequestTime(now, config.timeZone),
       year: String((now || new Date()).getFullYear()),
       siteUrl: config.siteUrl,
+      hasLogo: Boolean(logo),
+      title: copy.title,
+      preheader: copy.preheader,
+      intro: copy.intro,
+      warning: copy.warning,
     };
-    return {
-      config,
-      message: {
-        from: config.fromName ? `"${config.fromName}" <${config.fromEmail}>` : config.fromEmail,
-        to,
-        replyTo: config.replyTo || undefined,
-        subject: `${values.code} — код входа в UltraChat`,
-        text: renderText({ code: values.code, ttlMinutes: values.ttlMinutes, device: values.device, time: values.time, siteUrl: values.siteUrl }),
-        html: template ? renderHtml(template, values) : fallbackHtml(values),
-        headers: {
-          'X-Entity-Ref-ID': `ultrachat-${Date.now()}`,
-          'X-Auto-Response-Suppress': 'All',
-        },
+    const message = {
+      from: config.fromName ? `"${config.fromName}" <${config.fromEmail}>` : config.fromEmail,
+      to,
+      replyTo: config.replyTo || undefined,
+      subject: `${values.code} — ${copy.subject}`,
+      text: renderText({ code: values.code, ttlMinutes: values.ttlMinutes, device: values.device, time: values.time, siteUrl: values.siteUrl, purpose }),
+      html: template ? renderHtml(template, values) : fallbackHtml(values),
+      headers: {
+        'X-Entity-Ref-ID': `onyx-${Date.now()}`,
+        'X-Auto-Response-Suppress': 'All',
       },
     };
+    if (logo) {
+      message.attachments = [{
+        filename: 'onyx-logo.png',
+        content: logo,
+        cid: LOGO_CID,
+        contentType: 'image/png',
+        contentDisposition: 'inline',
+      }];
+    }
+    return { config, message };
   }
 
-  async function sendCode({ to, code, device, now }) {
-    const { config, message } = buildMessage({ to, code, device, now });
+  async function sendCode({ to, code, device, now, purpose }) {
+    const { config, message } = buildMessage({ to, code, device, now, purpose });
     if (!config.enabled) {
       const err = new Error('SMTP не настроен');
       err.code = 'mail_not_configured';
       throw err;
     }
-    return transport(config).sendMail(message);
+    const info = await transport(config).sendMail(message);
+    // Диагностика доставки: accepted/rejected и ответ релея видны в логе сайта.
+    console.log('[mailer] sent', JSON.stringify({
+      to,
+      purpose: purpose || 'login',
+      messageId: info && info.messageId,
+      accepted: info && info.accepted,
+      rejected: info && info.rejected,
+      response: info && info.response,
+    }));
+    return info;
   }
 
   async function verify() {
@@ -270,6 +352,8 @@ function createMailer(options = {}) {
     verify,
     renderPreview(overrides = {}) {
       const config = resolve();
+      const logo = loadLogo();
+      const copy = purposeText(overrides.purpose);
       const values = {
         code: overrides.code || '482916',
         codePretty: prettyCode(overrides.code || '482916'),
@@ -278,11 +362,16 @@ function createMailer(options = {}) {
         time: formatRequestTime(overrides.now, config.timeZone),
         year: String((overrides.now || new Date()).getFullYear()),
         siteUrl: config.siteUrl,
+        hasLogo: Boolean(logo),
+        title: copy.title,
+        preheader: copy.preheader,
+        intro: copy.intro,
+        warning: copy.warning,
       };
       return {
         html: template ? renderHtml(template, values) : fallbackHtml(values),
-        text: renderText(values),
-        subject: `${values.code} — код входа в UltraChat`,
+        text: renderText({ ...values, purpose: overrides.purpose }),
+        subject: `${values.code} — ${copy.subject}`,
       };
     },
   };

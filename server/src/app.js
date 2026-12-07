@@ -9,11 +9,15 @@ const { WebSocketServer, WebSocket } = require('ws');
 const { Store, displayName, isLoopbackAddress } = require('./store');
 const { createMailer } = require('./mailer');
 const { EmailAuth, normalizeEmail, isValidEmail } = require('./email-auth');
+const { validatePassword, hashPassword, verifyPassword } = require('./passwords');
+const { TwoFactor } = require('./twofactor');
 
 const VERSION = 1;
 const MAX_TEXT = 4000;
 const MAX_FRAME = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 1_800_000;
+const MAX_AUDIO_BYTES = 12_000_000;
+const MAX_MEDIA_BYTES = MAX_AUDIO_BYTES;
 const MAX_NICKNAME = 24;
 const MAX_DEVICE_ID = 96;
 const HELLO_TIMEOUT_MS = 10_000;
@@ -82,6 +86,30 @@ function sniffImage(buffer) {
     buffer.toString('ascii', 8, 12) === 'WEBP'
   ) {
     return 'webp';
+  }
+  return null;
+}
+
+/** Определяет формат аудио по сигнатуре, чтобы не доверять расширению. */
+function sniffAudio(buffer) {
+  if (
+    buffer.length > 12 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WAVE'
+  ) {
+    return 'wav';
+  }
+  if (buffer.length > 4 && buffer.toString('ascii', 0, 4) === 'OggS') {
+    return 'ogg';
+  }
+  if (buffer.length > 8 && buffer.toString('ascii', 4, 8) === 'ftyp') {
+    return 'm4a';
+  }
+  if (buffer.length > 3 && buffer.toString('ascii', 0, 3) === 'ID3') {
+    return 'mp3';
+  }
+  if (buffer.length > 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0 && (buffer[1] & 0x18) !== 0x08) {
+    return 'mp3';
   }
   return null;
 }
@@ -228,6 +256,7 @@ function createApp(options = {}) {
     now: options.now,
   });
   const adminPassword = loadAdminPassword(dataDir);
+  const twoFactor = new TwoFactor({ dataDir, issuer: 'OnyxChat' });
   /** @type {Map<string, {ip: string, createdAt: number, expiresAt: number}>} */
   const adminSessions = new Map();
   if (!adminPassword) {
@@ -255,6 +284,12 @@ function createApp(options = {}) {
 
   /** @type {Map<string, Set<WebSocket>>} */
   const online = new Map();
+  /** Одноразовые подтверждения удаления аккаунта: token → {userId, expiresAt}. */
+  const deleteTokens = new Map();
+  /** Одноразовые тикеты второго шага входа: ticket → {userId, expiresAt, attempts}. */
+  const loginTickets = new Map();
+  /** Настройка 2FA до подтверждения кода: userId → {secret, expiresAt}. */
+  const twoFactorPending = new Map();
   const ipHits = new Map();
   const adminHits = new Map();
 
@@ -534,7 +569,10 @@ function createApp(options = {}) {
       const session = adminSessionFor(req, url);
       if (!session) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
       const removed = store.clearLobby();
-      for (const message of removed) removeMedia(message.image);
+      for (const message of removed) {
+        removeMedia(message.image);
+        removeMedia(message.audio);
+      }
       broadcast({ v: VERSION, type: 'lobby_cleared', at: Date.now() });
       log(`admin: очищен общий чат (${removed.length}) с ${session.ip}`);
       sendJson(res, 200, { ok: true, removed: removed.length });
@@ -622,7 +660,10 @@ function createApp(options = {}) {
       if (!userId) return sendJson(res, 400, { ok: false, error: 'user_required' });
       const removed = store.deleteUser(userId);
       if (!removed) return sendJson(res, 404, { ok: false, error: 'unknown_user' });
-      for (const message of removed.messages) removeMedia(message.image);
+      for (const message of removed.messages) {
+        removeMedia(message.image);
+        removeMedia(message.audio);
+      }
       let kicked = 0;
       for (const target of online.get(userId) || []) {
         if (target.readyState === WebSocket.OPEN) {
@@ -815,6 +856,613 @@ function createApp(options = {}) {
       });
     }
 
+    // ---------- вход по почте и паролю ----------
+
+    if (pathname === '/api/auth/register' && req.method === 'POST') {
+      if (!allowIp(ip, 10, 'auth-register')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      if (!isValidEmail(email)) return sendJson(res, 400, { ok: false, error: 'invalid_email' });
+      const policy = validatePassword(body.password);
+      if (!policy.ok) return sendJson(res, 400, { ok: false, error: policy.error });
+      const ban = store.findBan({ ip });
+      if (ban) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'banned',
+          message: 'Доступ заблокирован администратором',
+        });
+      }
+      const local = email.split('@')[0].replace(/[^\p{L}\p{N}_.-]+/gu, '').slice(0, MAX_NICKNAME);
+      const nickname = normalizeNickname(body.nickname || body.name || local) || 'Onyx';
+      const avatarId = normalizeAvatar(body.avatarId ?? body.avatar);
+      let user = store.getUserByEmail(email);
+      let created = false;
+      if (user && user.emailVerifiedAt) {
+        return sendJson(res, 409, { ok: false, error: 'email_taken' });
+      }
+      if (user) {
+        // Аккаунт создан, но почта ещё не подтверждена: разрешаем повторить
+        // регистрацию и обновить данные, письмо отправим заново.
+        store.updateUser(user, {
+          nickname,
+          displayName: displayName(nickname, !!user.creator),
+          avatarId,
+          passwordHash: hashPassword(String(body.password)),
+        });
+      } else {
+        const result = store.createUser({
+          deviceId: `acct-${crypto.randomBytes(8).toString('hex')}`,
+          nickname,
+          avatarId,
+          creator: false,
+          email,
+          passwordHash: hashPassword(String(body.password)),
+        });
+        user = result.user;
+        created = true;
+      }
+      const mail = await emailAuth.requestCode({ email, device: 'registration' });
+      if (!mail.ok) {
+        return sendJson(res, mail.status, {
+          ok: false,
+          error: mail.error,
+          ...(mail.retryAfter ? { retryAfter: mail.retryAfter } : {}),
+        });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        created,
+        requiresVerification: true,
+        email,
+        ttlMinutes: mail.ttlMinutes,
+        ...(mail.devCode ? { devCode: mail.devCode } : {}),
+      });
+    }
+
+    if (pathname === '/api/auth/register/resend' && req.method === 'POST') {
+      if (!allowIp(ip, 10, 'auth-resend')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      if (!isValidEmail(email)) return sendJson(res, 400, { ok: false, error: 'invalid_email' });
+      const user = store.getUserByEmail(email);
+      if (!user) return sendJson(res, 404, { ok: false, error: 'account_not_found' });
+      if (user.emailVerifiedAt) return sendJson(res, 400, { ok: false, error: 'already_verified' });
+      const mail = await emailAuth.requestCode({ email, device: 'registration' });
+      if (!mail.ok) {
+        return sendJson(res, mail.status, {
+          ok: false,
+          error: mail.error,
+          ...(mail.retryAfter ? { retryAfter: mail.retryAfter } : {}),
+        });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        ttlMinutes: mail.ttlMinutes,
+        ...(mail.devCode ? { devCode: mail.devCode } : {}),
+      });
+    }
+
+    if (pathname === '/api/auth/register/confirm' && req.method === 'POST') {
+      if (!allowIp(ip, 30, 'auth-confirm')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      if (!isValidEmail(email)) return sendJson(res, 400, { ok: false, error: 'invalid_email' });
+      const code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+      if (code.length !== 6) return sendJson(res, 400, { ok: false, error: 'invalid_code' });
+      const user = store.getUserByEmail(email);
+      if (!user) return sendJson(res, 400, { ok: false, error: 'account_not_found' });
+      const check = emailAuth.verifyCode({ email, code });
+      if (!check.ok) {
+        return sendJson(res, check.status, {
+          ok: false,
+          error: check.error,
+          ...(check.attemptsLeft != null ? { attemptsLeft: check.attemptsLeft } : {}),
+        });
+      }
+      const ban = store.findBan({ deviceId: user.deviceId, ip });
+      if (ban) return sendJson(res, 403, { ok: false, error: 'banned' });
+      store.updateUser(user, {
+        emailVerifiedAt: Date.now(),
+        lastIp: ip,
+        lastIpAt: Date.now(),
+      });
+      const token = store.rotateToken(user);
+      return sendJson(res, 200, {
+        ok: true,
+        token,
+        deviceId: user.deviceId,
+        ...profilePayload(user),
+      });
+    }
+
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      if (!allowIp(ip, 30, 'auth-login')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      if (!isValidEmail(email)) return sendJson(res, 400, { ok: false, error: 'invalid_email' });
+      const user = store.getUserByEmail(email);
+      if (!user || !user.passwordHash
+          || !verifyPassword(String(body.password || ''), user.passwordHash)) {
+        return sendJson(res, 401, { ok: false, error: 'bad_credentials' });
+      }
+      if (!user.emailVerifiedAt) {
+        return sendJson(res, 403, { ok: false, error: 'email_not_verified', email });
+      }
+      const ban = store.findBan({ deviceId: user.deviceId, ip });
+      if (ban) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'banned',
+          message: 'Доступ заблокирован администратором',
+        });
+      }
+      if (user.twoFactorEnabledAt) {
+        const ticket = crypto.randomBytes(24).toString('base64url');
+        loginTickets.set(ticket, {
+          userId: user.id,
+          expiresAt: Date.now() + 5 * 60_000,
+          attempts: 0,
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          twoFactorRequired: true,
+          ticket,
+          expiresIn: 300,
+        });
+      }
+      const token = store.rotateToken(user);
+      store.updateUser(user, { lastIp: ip, lastIpAt: Date.now(), lastSeenAt: Date.now() });
+      return sendJson(res, 200, {
+        ok: true,
+        token,
+        deviceId: user.deviceId,
+        ...profilePayload(user),
+      });
+    }
+
+    // ---------- второй фактор при входе ----------
+
+    if (pathname === '/api/auth/login/2fa' && req.method === 'POST') {
+      if (!allowIp(ip, 20, 'auth-2fa')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const ticket = String(body.ticket || '').trim().slice(0, 128);
+      const entry = loginTickets.get(ticket);
+      if (!entry || entry.expiresAt < Date.now()) {
+        if (entry) loginTickets.delete(ticket);
+        return sendJson(res, 401, {
+          ok: false,
+          error: 'two_factor_expired',
+          message: 'Подтверждение входа истекло. Войдите заново.',
+        });
+      }
+      if (entry.attempts >= 5) {
+        loginTickets.delete(ticket);
+        return sendJson(res, 429, {
+          ok: false,
+          error: 'too_many_attempts',
+          message: 'Слишком много попыток. Войдите заново.',
+        });
+      }
+      const user = store.getUser(entry.userId);
+      if (!user || !user.twoFactorEnabledAt) {
+        loginTickets.delete(ticket);
+        return sendJson(res, 400, { ok: false, error: 'two_factor_not_enabled' });
+      }
+      const ban = store.findBan({ deviceId: user.deviceId, ip });
+      if (ban) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'banned',
+          message: 'Доступ заблокирован администратором',
+        });
+      }
+
+      const code = String(body.code || '').trim().slice(0, 32);
+      const secret = twoFactor.decrypt(user.twoFactorSecret);
+      const check = twoFactor.verify(secret, code);
+      let passed = false;
+      let usedStep = 0;
+      if (check.ok) {
+        // Один и тот же TOTP-код нельзя использовать дважды.
+        if (check.step > Number(user.twoFactorLastStep || 0)) {
+          passed = true;
+          usedStep = check.step;
+        }
+      } else {
+        const index = twoFactor.recoveryIndex(code, user.twoFactorRecovery);
+        if (index >= 0) {
+          const rest = user.twoFactorRecovery.slice();
+          rest.splice(index, 1);
+          store.updateUser(user, { twoFactorRecovery: rest });
+          passed = true;
+        }
+      }
+      if (!passed) {
+        entry.attempts += 1;
+        return sendJson(res, 400, {
+          ok: false,
+          error: check.ok ? 'code_reused' : 'invalid_code',
+          attemptsLeft: Math.max(0, 5 - entry.attempts),
+          message: check.ok
+            ? 'Этот код уже использован. Дождитесь следующего.'
+            : 'Неверный код. Проверьте приложение-аутентификатор.',
+        });
+      }
+
+      loginTickets.delete(ticket);
+      store.updateUser(user, {
+        ...(usedStep ? { twoFactorLastStep: usedStep } : {}),
+        lastIp: ip,
+        lastIpAt: Date.now(),
+        lastSeenAt: Date.now(),
+      });
+      const token = store.rotateToken(user);
+      return sendJson(res, 200, {
+        ok: true,
+        token,
+        deviceId: user.deviceId,
+        ...profilePayload(user),
+      });
+    }
+
+    if (pathname === '/api/auth/2fa/setup' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!allowIp(ip, 20, 'auth-2fa-setup')) {
+        return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      }
+      if (user.twoFactorEnabledAt) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'two_factor_enabled',
+          message: 'Двухфакторная защита уже включена.',
+        });
+      }
+      const secret = twoFactor.generateSecret();
+      twoFactorPending.set(user.id, { secret, expiresAt: Date.now() + 10 * 60_000 });
+      return sendJson(res, 200, {
+        ok: true,
+        secret,
+        otpauthUrl: twoFactor.otpauthUri(secret, user.email || user.nickname || user.id),
+      });
+    }
+
+    if (pathname === '/api/auth/2fa/enable' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!allowIp(ip, 20, 'auth-2fa-enable')) {
+        return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      }
+      const pending = twoFactorPending.get(user.id);
+      if (!pending || pending.expiresAt < Date.now()) {
+        twoFactorPending.delete(user.id);
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'setup_expired',
+          message: 'Настройка истекла. Начните заново.',
+        });
+      }
+      const body = await readJson(req);
+      const code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+      const check = twoFactor.verify(pending.secret, code);
+      if (!check.ok) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'invalid_code',
+          message: 'Неверный код. Проверьте время на телефоне и попробуйте снова.',
+        });
+      }
+      const recovery = twoFactor.generateRecoveryCodes(10);
+      store.updateUser(user, {
+        twoFactorSecret: twoFactor.encrypt(pending.secret),
+        twoFactorRecovery: recovery.hashes,
+        twoFactorEnabledAt: Date.now(),
+        twoFactorLastStep: check.step,
+      });
+      twoFactorPending.delete(user.id);
+      log(`2fa: включена для ${user.email || user.id}`);
+      return sendJson(res, 200, {
+        ok: true,
+        recoveryCodes: recovery.plain,
+        ...profilePayload(user),
+      });
+    }
+
+    if (pathname === '/api/auth/2fa/disable' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!allowIp(ip, 10, 'auth-2fa-disable')) {
+        return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      }
+      if (!user.twoFactorEnabledAt) {
+        return sendJson(res, 400, { ok: false, error: 'two_factor_not_enabled' });
+      }
+      const body = await readJson(req);
+      if (!user.passwordHash
+          || !verifyPassword(String(body.password || ''), user.passwordHash)) {
+        return sendJson(res, 401, { ok: false, error: 'bad_credentials' });
+      }
+      const code = String(body.code || '').trim().slice(0, 32);
+      const secret = twoFactor.decrypt(user.twoFactorSecret);
+      const check = twoFactor.verify(secret, code);
+      const recoveryIndex = check.ok ? -1 : twoFactor.recoveryIndex(code, user.twoFactorRecovery);
+      if (!check.ok && recoveryIndex < 0) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'invalid_code',
+          message: 'Введите код из приложения или код восстановления.',
+        });
+      }
+      store.updateUser(user, {
+        twoFactorSecret: '',
+        twoFactorRecovery: [],
+        twoFactorEnabledAt: 0,
+        twoFactorLastStep: 0,
+      });
+      log(`2fa: отключена для ${user.email || user.id}`);
+      return sendJson(res, 200, { ok: true, ...profilePayload(user) });
+    }
+
+    if (pathname === '/api/auth/reset-password' && req.method === 'POST') {
+      if (!allowIp(ip, 10, 'auth-reset')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      if (!isValidEmail(email)) return sendJson(res, 400, { ok: false, error: 'invalid_email' });
+      const policy = validatePassword(body.password);
+      if (!policy.ok) return sendJson(res, 400, { ok: false, error: policy.error });
+      const code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+      if (code.length !== 6) return sendJson(res, 400, { ok: false, error: 'invalid_code' });
+      const user = store.getUserByEmail(email);
+      if (!user) return sendJson(res, 400, { ok: false, error: 'invalid_code' });
+      const check = emailAuth.verifyCode({ email, code });
+      if (!check.ok) {
+        return sendJson(res, check.status, {
+          ok: false,
+          error: check.error,
+          ...(check.attemptsLeft != null ? { attemptsLeft: check.attemptsLeft } : {}),
+        });
+      }
+      store.updateUser(user, {
+        passwordHash: hashPassword(String(body.password)),
+        emailVerifiedAt: user.emailVerifiedAt || Date.now(),
+        lastIp: ip,
+        lastIpAt: Date.now(),
+      });
+      const token = store.rotateToken(user);
+      return sendJson(res, 200, {
+        ok: true,
+        token,
+        deviceId: user.deviceId,
+        ...profilePayload(user),
+      });
+    }
+
+    // ---------- отзыв при удалении аккаунта ----------
+
+    if (pathname === '/api/account/feedback' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!allowIp(ip, 10, 'account-feedback')) {
+        return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      }
+
+      const body = await readJson(req);
+      const reason = String(body.reason || '').trim().slice(0, 1000);
+      if (!reason) return sendJson(res, 200, { ok: true, saved: false });
+
+      const entry = {
+        at: new Date().toISOString(),
+        userId: user.id,
+        email: user.email,
+        nickname: user.nickname,
+        reason,
+      };
+      try {
+        fs.appendFileSync(path.join(dataDir, 'feedback.jsonl'), `${JSON.stringify(entry)}\n`, 'utf8');
+      } catch (error) {
+        console.error(`[feedback] не удалось сохранить: ${error.message}`);
+        return sendJson(res, 500, { ok: false, error: 'storage_failed' });
+      }
+      log(`отзыв при удалении от ${user.nickname} (${user.id}): ${reason.slice(0, 140)}`);
+      return sendJson(res, 200, { ok: true, saved: true });
+    }
+
+    // ---------- удаление аккаунта ----------
+
+    if (pathname === '/api/account/delete/request-code' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!allowIp(ip, 5, 'account-delete')) {
+        return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      }
+      if (!isValidEmail(user.email)) {
+        return sendJson(res, 400, { ok: false, error: 'email_required' });
+      }
+
+      const result = await emailAuth.requestCode({
+        email: user.email,
+        device: 'удаление аккаунта OnyxChat',
+        purpose: 'delete',
+      });
+      if (!result.ok) {
+        console.error(`[account-delete] код не отправлен: ${result.error}`);
+        const payload = { ok: false, error: result.error };
+        if (result.retryAfter) payload.retryAfter = result.retryAfter;
+        return sendJson(res, result.status, payload);
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        ttlMinutes: result.ttlMinutes,
+        ...(result.devCode ? { devCode: result.devCode } : {}),
+      });
+    }
+
+    if (pathname === '/api/account/delete/verify' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!allowIp(ip, 10, 'account-delete-verify')) {
+        return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      }
+
+      const body = await readJson(req);
+      const code = String(body.code || '').replace(/\D/g, '').slice(0, 6);
+      if (code.length !== 6) return sendJson(res, 400, { ok: false, error: 'invalid_code' });
+
+      const check = emailAuth.verifyCode({ email: user.email, code });
+      if (!check.ok) {
+        return sendJson(res, check.status, {
+          ok: false,
+          error: check.error,
+          ...(check.attemptsLeft != null ? { attemptsLeft: check.attemptsLeft } : {}),
+        });
+      }
+
+      const now = Date.now();
+      for (const [key, entry] of deleteTokens) {
+        if (entry.userId === user.id || entry.expiresAt <= now) deleteTokens.delete(key);
+      }
+      const token = crypto.randomBytes(24).toString('hex');
+      deleteTokens.set(token, { userId: user.id, expiresAt: now + 10 * 60 * 1000 });
+      return sendJson(res, 200, { ok: true, deleteToken: token, ttlMinutes: 10 });
+    }
+
+    if (pathname === '/api/account/delete' && req.method === 'POST') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+
+      const body = await readJson(req);
+      const token = String(body.deleteToken || '').trim();
+      const entry = deleteTokens.get(token);
+      if (!entry || entry.userId !== user.id || entry.expiresAt <= Date.now()) {
+        return sendJson(res, 400, { ok: false, error: 'delete_not_confirmed' });
+      }
+      deleteTokens.delete(token);
+
+      const removed = store.deleteUser(user.id);
+      if (!removed) return sendJson(res, 404, { ok: false, error: 'account_not_found' });
+      for (const message of removed.messages) {
+        removeMedia(message.image);
+        removeMedia(message.audio);
+      }
+      removeMedia(user.avatarUrl);
+      removeMedia(user.bannerUrl);
+      removeMedia(user.chatBackgroundUrl);
+
+      for (const target of online.get(user.id) || []) {
+        if (target.readyState === WebSocket.OPEN) {
+          send(target, {
+            v: VERSION,
+            type: 'error',
+            code: 'account_deleted',
+            message: 'Аккаунт удалён',
+          });
+          try {
+            target.close(4006, 'account deleted');
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      online.delete(user.id);
+      broadcastRoster();
+      log(`аккаунт удалён пользователем ${removed.user.nickname} (${user.id}), сообщений: ${removed.messages.length}`);
+      return sendJson(res, 200, { ok: true, removedMessages: removed.messages.length });
+    }
+
+    if (pathname === '/api/me' && req.method === 'GET') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      return sendJson(res, 200, { ok: true, ...profilePayload(user) });
+    }
+
+    if (pathname === '/api/me' && req.method === 'PATCH') {
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      const body = await readJson(req);
+      const patch = {};
+      if (body.nickname !== undefined || body.name !== undefined) {
+        const nickname = normalizeNickname(body.nickname ?? body.name);
+        if (!nickname) return sendJson(res, 400, { ok: false, error: 'nickname_required' });
+        patch.nickname = nickname;
+        patch.displayName = displayName(nickname, !!user.creator);
+      }
+      if (body.avatarId !== undefined || body.avatar !== undefined) {
+        patch.avatarId = normalizeAvatar(body.avatarId ?? body.avatar);
+      }
+      if (body.avatarUrl !== undefined) {
+        const raw = String(body.avatarUrl || '').trim();
+        if (!raw) {
+          patch.avatarUrl = '';
+        } else {
+          const mediaPath = normalizeMediaPath(raw);
+          if (!mediaPath) return sendJson(res, 400, { ok: false, error: 'bad_avatar' });
+          patch.avatarUrl = mediaPath;
+        }
+      }
+      if (body.bannerUrl !== undefined) {
+        const raw = String(body.bannerUrl || '').trim();
+        if (!raw) {
+          // Сбрасываем фото баннера, оставляя выбранный градиент.
+          if (isMediaPath(user.banner)) patch.banner = 'amber';
+        } else {
+          const mediaPath = normalizeMediaPath(raw);
+          if (!mediaPath) return sendJson(res, 400, { ok: false, error: 'bad_banner' });
+          patch.banner = mediaPath;
+        }
+      }
+      if (body.banner !== undefined) {
+        const raw = String(body.banner || '').trim();
+        if (!raw) {
+          patch.banner = 'amber';
+        } else {
+          const mediaPath = normalizeMediaPath(raw);
+          patch.banner = mediaPath || normalizePreset(raw, 'amber');
+        }
+      }
+      if (body.chatBackgroundUrl !== undefined) {
+        const raw = String(body.chatBackgroundUrl || '').trim();
+        if (!raw) {
+          // Снимаем фото фона, оставляя выбранный пресет.
+          if (isMediaPath(user.chatBackground)) patch.chatBackground = '';
+        } else {
+          const mediaPath = normalizeMediaPath(raw);
+          if (!mediaPath) return sendJson(res, 400, { ok: false, error: 'bad_chat_background' });
+          patch.chatBackground = mediaPath;
+        }
+      }
+      if (body.chatBackground !== undefined) {
+        const raw = String(body.chatBackground || '').trim();
+        if (!raw) {
+          patch.chatBackground = '';
+        } else {
+          const mediaPath = normalizeMediaPath(raw);
+          patch.chatBackground = mediaPath || normalizePreset(raw, '');
+        }
+      }
+      if (body.theme !== undefined) patch.theme = normalizePreset(body.theme, 'onyx');
+      if (body.bio !== undefined) patch.bio = String(body.bio || '').trim().slice(0, 200);
+      store.updateUser(user, patch);
+      broadcastRoster();
+      return sendJson(res, 200, { ok: true, ...profilePayload(user) });
+    }
+
+    if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+      if (!allowIp(ip, 10, 'auth-change')) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+      const body = await readJson(req);
+      const user = store.findByToken(url.searchParams.get('token') || bearerToken(req));
+      if (!user) return sendJson(res, 401, { ok: false, error: 'unauthorized' });
+      if (!user.passwordHash
+          || !verifyPassword(String(body.currentPassword || ''), user.passwordHash)) {
+        return sendJson(res, 401, { ok: false, error: 'bad_credentials' });
+      }
+      const policy = validatePassword(body.password);
+      if (!policy.ok) return sendJson(res, 400, { ok: false, error: policy.error });
+      store.updateUser(user, { passwordHash: hashPassword(String(body.password)) });
+      const token = store.rotateToken(user);
+      return sendJson(res, 200, { ok: true, token });
+    }
+
     if (pathname === '/api/register' && req.method === 'POST') {
       // 60 попыток в минуту: запасным сетям и переподключениям хватает,
       // а подбор пароля всё равно ограничен.
@@ -891,21 +1539,27 @@ function createApp(options = {}) {
           message: 'Доступ заблокирован администратором',
         });
       }
-      const buffer = await readBody(req, MAX_IMAGE_BYTES);
-      const ext = sniffImage(buffer);
+      const buffer = await readBody(req, MAX_MEDIA_BYTES);
+      const imageExt = sniffImage(buffer);
+      const audioExt = imageExt ? null : sniffAudio(buffer);
+      const ext = imageExt || audioExt;
       if (!ext) {
-        return sendJson(res, 400, { ok: false, error: 'bad_image' });
+        return sendJson(res, 400, { ok: false, error: 'bad_media' });
       }
       const fileName = `${crypto.randomUUID()}.${ext}`;
       try {
-        // Асинхронная запись: пока фото пишется на диск, сервер продолжает
+        // Асинхронная запись: пока медиа пишется на диск, сервер продолжает
         // принимать и рассылать текстовые кадры.
         await fs.promises.writeFile(path.join(mediaDir, fileName), buffer);
       } catch (err) {
         log('media upload error:', err.message);
         return sendJson(res, 500, { ok: false, error: 'media_failed' });
       }
-      sendJson(res, 200, { ok: true, path: `/media/${fileName}` });
+      sendJson(res, 200, {
+        ok: true,
+        path: `/media/${fileName}`,
+        kind: imageExt ? 'image' : 'audio',
+      });
       return;
     }
 
@@ -1004,7 +1658,7 @@ function createApp(options = {}) {
 
     if (pathname.startsWith('/media/')) {
       const name = pathname.slice('/media/'.length);
-      if (!/^[a-z0-9_-]+\.(jpg|png|webp)$/i.test(name)) {
+      if (!/^[a-z0-9_-]+\.(jpg|png|webp|mp3|wav|ogg|m4a)$/i.test(name)) {
         return sendJson(res, 404, { ok: false, error: 'not_found' });
       }
       serveFile(res, path.join(mediaDir, name), undefined, 'public, max-age=31536000');
@@ -1209,33 +1863,43 @@ function createApp(options = {}) {
       });
     }
 
-    const kind = frame.kind === 'image' ? 'image' : 'text';
+    const kind = frame.kind === 'image' ? 'image' : frame.kind === 'audio' ? 'audio' : 'text';
     const text = String(frame.text || '').trim().slice(0, MAX_TEXT);
-    let imagePath = null;
-    if (kind === 'image') {
-      // Новый клиент сначала загружает фото через POST /api/media и присылает
-      // готовый путь. Старый клиент по-прежнему может прислать base64.
+    const duration = kind === 'audio'
+      ? Math.max(0, Math.min(600, Number(frame.duration) || 0))
+      : 0;
+    let mediaPath = null;
+    if (kind === 'image' || kind === 'audio') {
+      // Новый клиент сначала загружает медиа через POST /api/media и присылает
+      // готовый путь. Старый клиент по-прежнему может прислать фото в base64.
       const media = typeof frame.media === 'string' ? frame.media.trim() : '';
+      const pattern = kind === 'image'
+        ? /^[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i
+        : /^[a-z0-9_-]+\.(mp3|wav|ogg|m4a)$/i;
       if (media) {
         const name = media.startsWith('/media/') ? media.slice('/media/'.length) : '';
-        if (!/^[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(name)) {
+        if (!pattern.test(name)) {
           return send(ws, {
             v: VERSION,
             type: 'error',
-            code: 'bad_image',
-            message: 'Фото не принято: неверная ссылка',
+            code: kind === 'image' ? 'bad_image' : 'bad_audio',
+            message: kind === 'image'
+              ? 'Фото не принято: неверная ссылка'
+              : 'Аудио не принято: неверная ссылка',
           });
         }
         if (!fs.existsSync(path.join(mediaDir, name))) {
           return send(ws, {
             v: VERSION,
             type: 'error',
-            code: 'bad_image',
-            message: 'Фото не найдено, загрузите заново',
+            code: kind === 'image' ? 'bad_image' : 'bad_audio',
+            message: kind === 'image'
+              ? 'Фото не найдено, загрузите заново'
+              : 'Аудио не найдено, загрузите заново',
           });
         }
-        imagePath = `/media/${name}`;
-      } else {
+        mediaPath = `/media/${name}`;
+      } else if (kind === 'image') {
         const parsed = parseImagePayload(frame.image);
         if (!parsed) {
           return send(ws, {
@@ -1257,7 +1921,14 @@ function createApp(options = {}) {
             message: 'Не удалось сохранить фото',
           });
         }
-        imagePath = `/media/${fileName}`;
+        mediaPath = `/media/${fileName}`;
+      } else {
+        return send(ws, {
+          v: VERSION,
+          type: 'error',
+          code: 'bad_audio',
+          message: 'Аудио не принято: загрузите файл заново',
+        });
       }
     } else if (!text) {
       return send(ws, { v: VERSION, type: 'error', code: 'empty_text', message: 'Пустое сообщение' });
@@ -1281,7 +1952,9 @@ function createApp(options = {}) {
       creator: !!ws.user.creator,
       text,
       kind,
-      image: imagePath,
+      image: kind === 'image' ? mediaPath : null,
+      audio: kind === 'audio' ? mediaPath : null,
+      duration,
       ts,
       readAt: 0,
       editedAt: 0,
@@ -1419,6 +2092,7 @@ function createApp(options = {}) {
       });
     }
     removeMedia(message.image);
+    removeMedia(message.audio);
     const payload = {
       v: VERSION,
       type: 'delete',
@@ -1449,7 +2123,10 @@ function createApp(options = {}) {
       });
     }
     const removed = store.deleteConversation({ userId: ws.user.id, peer });
-    for (const message of removed) removeMedia(message.image);
+    for (const message of removed) {
+      removeMedia(message.image);
+      removeMedia(message.audio);
+    }
     // Инициатор уже очистил чат локально. Собеседнику сообщаем отдельно,
     // чтобы его копия истории тоже исчезла.
     const payload = { v: VERSION, type: 'chat_deleted', peer: ws.user.id };
@@ -1461,7 +2138,7 @@ function createApp(options = {}) {
   function removeMedia(imagePath) {
     if (typeof imagePath !== 'string' || !imagePath.startsWith('/media/')) return;
     const name = path.basename(imagePath);
-    if (!/^[a-z0-9_-]+\.(jpg|png|webp)$/i.test(name)) return;
+    if (!/^[a-z0-9_-]+\.(jpg|png|webp|mp3|wav|ogg|m4a)$/i.test(name)) return;
     try {
       fs.unlinkSync(path.join(mediaDir, name));
     } catch {
@@ -1479,8 +2156,10 @@ function createApp(options = {}) {
       sender: message.sender,
       creator: message.creator,
       text: message.text,
-      kind: message.kind === 'image' ? 'image' : 'text',
+      kind: message.kind === 'image' ? 'image' : message.kind === 'audio' ? 'audio' : 'text',
       image: message.image || null,
+      audio: message.audio || null,
+      duration: message.duration || 0,
       ts: message.ts,
       readAt: message.readAt || 0,
       editedAt: message.editedAt || 0,
@@ -1508,13 +2187,90 @@ function createApp(options = {}) {
     }
   }
 
+  /**
+   * Стабильный @username: латиница из ника + короткий хвост id.
+   * Нужен для поиска контактов, когда ники совпадают или на кириллице.
+   */
+  function usernameOf(u) {
+    if (u.username) return u.username;
+    const id = String(u.id || '');
+    const raw = String(u.nickname || '').toLowerCase().replace(/[^a-z0-9_]+/g, '');
+    const base = raw.slice(0, 16) || 'user';
+    return id ? `${base}_${id.slice(0, 4).toLowerCase()}` : base;
+  }
+
+  function profilePayload(u) {
+    return {
+      id: u.id,
+      email: u.email || '',
+      nickname: u.nickname,
+      username: usernameOf(u),
+      displayName: u.displayName,
+      avatarId: u.avatarId || 'initials',
+      avatarUrl: u.avatarUrl || '',
+      creator: !!u.creator,
+      theme: u.theme || 'onyx',
+      banner: bannerPreset(u),
+      bannerUrl: bannerUrl(u),
+      chatBackground: chatBackgroundPreset(u),
+      chatBackgroundUrl: chatBackgroundUrl(u),
+      bio: u.bio || '',
+      emailVerified: !!u.emailVerifiedAt,
+      twoFactorEnabled: !!u.twoFactorEnabledAt,
+    };
+  }
+
+  function chatBackgroundPreset(u) {
+    return isMediaPath(u.chatBackground) ? '' : (u.chatBackground || '');
+  }
+
+  function chatBackgroundUrl(u) {
+    return isMediaPath(u.chatBackground) ? u.chatBackground : '';
+  }
+
+  function isMediaPath(value) {
+    return typeof value === 'string' && value.startsWith('/media/');
+  }
+
+  function bannerPreset(u) {
+    return isMediaPath(u.banner) ? 'amber' : (u.banner || 'amber');
+  }
+
+  function bannerUrl(u) {
+    return isMediaPath(u.banner) ? u.banner : '';
+  }
+
+  function normalizeMediaPath(raw) {
+    const value = String(raw || '').trim();
+    if (!value.startsWith('/media/')) return '';
+    const name = value.slice('/media/'.length);
+    if (!/^[a-z0-9_-]+\.(jpg|png|webp)$/i.test(name)) return '';
+    try {
+      if (!fs.existsSync(path.join(mediaDir, name))) return '';
+    } catch {
+      return '';
+    }
+    return value;
+  }
+
+  function normalizePreset(raw, fallback) {
+    const value = String(raw || '').trim().slice(0, 24);
+    return /^[a-z0-9_-]+$/i.test(value) ? value : fallback;
+  }
+
   function publicUser(u) {
     return {
       id: u.id,
       nickname: u.nickname,
+      username: usernameOf(u),
       displayName: u.displayName,
       creator: !!u.creator,
       avatar: u.avatarId,
+      avatarUrl: u.avatarUrl || '',
+      theme: u.theme || 'onyx',
+      banner: bannerPreset(u),
+      bannerUrl: bannerUrl(u),
+      bio: u.bio || '',
       model: u.model || '',
       online: (online.get(u.id)?.size || 0) > 0,
       lastSeenAt: u.lastSeenAt || 0,
@@ -1562,12 +2318,13 @@ function createApp(options = {}) {
     return count;
   }
 
-  function allowIp(ip, maxPerMinute) {
+  function allowIp(ip, maxPerMinute, scope = '') {
     const now = Date.now();
-    let entry = ipHits.get(ip);
+    const key = scope ? `${scope}:${ip}` : ip;
+    let entry = ipHits.get(key);
     if (!entry || now - entry.start > 60_000) {
       entry = { start: now, count: 0 };
-      ipHits.set(ip, entry);
+      ipHits.set(key, entry);
     }
     entry.count += 1;
     return entry.count <= maxPerMinute;
@@ -1646,6 +2403,19 @@ function contentTypeFor(filePath) {
       return 'application/json; charset=utf-8';
     case '.png':
       return 'image/png';
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.webp':
+      return 'image/webp';
+    case '.mp3':
+      return 'audio/mpeg';
+    case '.wav':
+      return 'audio/wav';
+    case '.ogg':
+      return 'audio/ogg';
+    case '.m4a':
+      return 'audio/mp4';
     case '.svg':
       return 'image/svg+xml';
     case '.ico':

@@ -63,20 +63,20 @@ test('без настроек отправка выключена, но прев
   });
   // окружение может содержать SMTP_*; проверяем только поведение превью
   const preview = mailer.renderPreview({ code: '482916' });
-  assert.match(preview.subject, /482 916|482916/);
-  assert.match(preview.html, /482 916/);
+  assert.match(preview.subject, /482 ?916/);
+  assert.match(preview.html, /482916/);
   assert.match(preview.text, /482916/);
-  assert.ok(preview.html.includes('UltraChat'));
+  assert.ok(preview.html.includes('OnyxChat'));
 });
 
-test('код в письме разбивается по три цифры', () => {
-  assert.equal(prettyCode('482916'), '482 916');
-  assert.equal(prettyCode('000001'), '000 001');
+test('код в письме идёт слитно, без пробела', () => {
+  assert.equal(prettyCode('482916'), '482916');
+  assert.equal(prettyCode('000 001'), '000001');
 });
 
 test('шаблон письма лежит рядом с сервером и содержит подстановки', () => {
   const template = fs.readFileSync(path.join(__dirname, '..', 'email', 'code.html'), 'utf8');
-  for (const token of ['{{CODE}}', '{{CODE_PRETTY}}', '{{TTL}}', '{{DEVICE}}', '{{TIME}}', '{{YEAR}}']) {
+  for (const token of ['{{CODE}}', '{{TITLE}}', '{{PREHEADER}}', '{{INTRO}}', '{{TTL}}', '{{DEVICE}}', '{{TIME}}', '{{YEAR}}']) {
     assert.ok(template.includes(token), token);
   }
 });
