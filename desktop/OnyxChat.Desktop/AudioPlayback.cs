@@ -159,4 +159,26 @@ public sealed class AudioPlayback : IDisposable
             // звук не критичен
         }
     }
+
+    /// <summary>Звук лежит внутри сборки: распаковываем во временный файл и играем.</summary>
+    public static void PlayNotificationResource(Uri uri, double volume = 0.6)
+    {
+        try
+        {
+            var info = System.Windows.Application.GetResourceStream(uri);
+            if (info == null) return;
+
+            var path = Path.Combine(Path.GetTempPath(), "onyx-warm-wood.mp3");
+            if (!File.Exists(path) || new FileInfo(path).Length != info.Stream.Length)
+            {
+                using var file = File.Create(path);
+                info.Stream.CopyTo(file);
+            }
+            PlayNotification(path, volume);
+        }
+        catch
+        {
+            // звук не критичен
+        }
+    }
 }

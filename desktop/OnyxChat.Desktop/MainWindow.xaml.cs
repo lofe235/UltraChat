@@ -1043,8 +1043,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "warm-wood.mp3");
-            AudioPlayback.PlayNotification(path);
+            AudioPlayback.PlayNotificationResource(
+                new Uri("pack://application:,,,/Assets/warm-wood.mp3"));
         }
         catch
         {

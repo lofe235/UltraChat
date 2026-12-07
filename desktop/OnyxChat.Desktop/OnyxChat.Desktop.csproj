@@ -17,14 +17,9 @@
   <ItemGroup>
     <Resource Include="Assets\OnyxChat.ico" />
     <Resource Include="Assets\onyx-logo-256.png" />
+    <Resource Include="Assets\warm-wood.mp3" />
     <Resource Include="Assets\pattern.svg" />
     <Resource Include="Assets\Patterns\*.png" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="Assets\warm-wood.mp3">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
   <ItemGroup>
