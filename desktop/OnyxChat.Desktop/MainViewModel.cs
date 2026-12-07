@@ -103,6 +103,21 @@ public sealed class MainViewModel : ObservableObject
     private string _serverUrl = "";
     private int _resendSeconds;
     private long _lastTypingSent;
+    private readonly DispatcherTimer _notificationTimer;
+    private Chat? _notificationChat;
+    private bool _notificationVisible;
+    private string _notificationName = "";
+    private string _notificationText = "";
+    private string _notificationAvatar = "steel";
+    private string _notificationAvatarUrl = "";
+    private string _emptyChatHint = "Напишите первым — начните разговор.";
+    private bool _windowActive = true;
+
+    /// <summary>Запрос на короткий звук уведомления (проигрывает окно).</summary>
+    public event Action? NotificationSoundRequested;
+
+    /// <summary>Новое сообщение: окно решает, показать ли карточку поверх всех окон.</summary>
+    public event Action? MessageNotificationRaised;
 
     public MainViewModel()
     {
@@ -160,6 +175,13 @@ public sealed class MainViewModel : ObservableObject
             }
             DeleteCountdown--;
             if (DeleteCountdown <= 0) _deleteTimer.Stop();
+        };
+
+        _notificationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _notificationTimer.Tick += (_, _) =>
+        {
+            _notificationTimer.Stop();
+            NotificationVisible = false;
         };
 
         ThemeManager.Apply(_session.Theme);
@@ -920,6 +942,7 @@ public sealed class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowEmptyState));
             if (value == null) return;
 
+            RefreshEmptyChatHint();
             MarkRead(value);
             if (!value.IsLobby && value.Messages.Count == 0 && _socket is { IsOnline: true })
                 _ = SafeSend(s => s.RequestHistoryAsync(value.PeerId));
@@ -1047,6 +1070,158 @@ public sealed class MainViewModel : ObservableObject
         ToastText = text;
         _toastTimer.Stop();
         _toastTimer.Start();
+    }
+
+    // ---------- уведомления ----------
+
+    public bool NotificationsEnabled
+    {
+        get => _session.NotificationsEnabled;
+        set
+        {
+            if (_session.NotificationsEnabled == value) return;
+            _session.NotificationsEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(NotificationsButtonText));
+            SessionStore.Save(_session);
+        }
+    }
+
+    public bool SoundEnabled
+    {
+        get => _session.SoundEnabled;
+        set
+        {
+            if (_session.SoundEnabled == value) return;
+            _session.SoundEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SoundButtonText));
+            SessionStore.Save(_session);
+        }
+    }
+
+    public string NotificationsButtonText => NotificationsEnabled ? "Включены" : "Выключены";
+    public string SoundButtonText => SoundEnabled ? "Включён" : "Выключен";
+
+    public bool NotificationVisible
+    {
+        get => _notificationVisible;
+        set => Set(ref _notificationVisible, value);
+    }
+
+    public string NotificationName
+    {
+        get => _notificationName;
+        set
+        {
+            if (Set(ref _notificationName, value)) OnPropertyChanged(nameof(NotificationInitials));
+        }
+    }
+
+    public string NotificationText
+    {
+        get => _notificationText;
+        set => Set(ref _notificationText, value);
+    }
+
+    public string NotificationAvatarKey
+    {
+        get => _notificationAvatar;
+        set => Set(ref _notificationAvatar, value);
+    }
+
+    public string NotificationAvatarUrl
+    {
+        get => _notificationAvatarUrl;
+        set => Set(ref _notificationAvatarUrl, value);
+    }
+
+    public string NotificationInitials => Profile.InitialsOf(NotificationName);
+
+    /// <summary>Активно ли окно приложения (нужно, чтобы не дублировать уведомление).</summary>
+    public bool WindowActive
+    {
+        get => _windowActive;
+        set => _windowActive = value;
+    }
+
+    public string EmptyChatHint
+    {
+        get => _emptyChatHint;
+        set => Set(ref _emptyChatHint, value);
+    }
+
+    public bool IsDeleteFeedbackEmpty => string.IsNullOrWhiteSpace(DeleteFeedback);
+
+    public void DismissNotification()
+    {
+        _notificationTimer.Stop();
+        NotificationVisible = false;
+    }
+
+    public void OpenNotification()
+    {
+        if (_notificationChat != null) SelectedChat = _notificationChat;
+        DismissNotification();
+    }
+
+    /// <summary>Показ уведомления для проверки интерфейса (автоматизация).</summary>
+    public void PreviewNotification(string name, string text)
+    {
+        NotificationName = string.IsNullOrWhiteSpace(name) ? "OnyxChat" : name;
+        NotificationText = string.IsNullOrWhiteSpace(text) ? "Проверка уведомления." : text;
+        NotificationAvatarKey = "amber";
+        NotificationAvatarUrl = "";
+        _notificationChat = SelectedChat;
+        NotificationVisible = true;
+        _notificationTimer.Stop();
+        _notificationTimer.Start();
+        if (SoundEnabled) NotificationSoundRequested?.Invoke();
+        MessageNotificationRaised?.Invoke();
+    }
+
+    private void RaiseMessageNotification(Chat chat, Message message)
+    {        if (!NotificationsEnabled) return;
+        if (WindowActive && SelectedChat == chat) return;
+
+        var name = chat.IsLobby
+            ? (string.IsNullOrWhiteSpace(message.Author) ? chat.Title : message.Author)
+            : chat.Title;
+
+        NotificationName = name;
+        NotificationText = PreviewOf(message);
+        NotificationAvatarKey = chat.IsLobby ? "steel" : chat.AvatarKey;
+        NotificationAvatarUrl = chat.IsLobby ? "" : chat.AvatarUrl;
+        _notificationChat = chat;
+        NotificationVisible = true;
+
+        _notificationTimer.Stop();
+        _notificationTimer.Start();
+
+        if (SoundEnabled) NotificationSoundRequested?.Invoke();
+        if (!WindowActive) MessageNotificationRaised?.Invoke();
+    }
+
+    private static string PreviewOf(Message message)
+    {
+        if (message.HasImage) return "Фотография";
+        if (message.HasAudio) return "Голосовое сообщение";
+        var text = (message.Text ?? "").Trim();
+        return text.Length > 120 ? text[..120] + "…" : text;
+    }
+
+    private static readonly string[] EmptyChatHints =
+    {
+        "Напишите первым — начните разговор.",
+        "Напишите первым — начните разговор.",
+        "Напишите первым — начните разговор.",
+        "Тут тихо, как в UltraChat до переезда.",
+    };
+
+    private void RefreshEmptyChatHint()
+    {
+        var index = Random.Shared.Next(EmptyChatHints.Length);
+        EmptyChatHint = EmptyChatHints[index];
     }
 
     // ---------- чаты и сообщения ----------
@@ -1263,6 +1438,7 @@ public sealed class MainViewModel : ObservableObject
         {
             if (SelectedChat == chat) MarkRead(chat);
             else chat.Unread++;
+            RaiseMessageNotification(chat, message);
         }
 
         MessageAdded?.Invoke();
@@ -1999,7 +2175,10 @@ public sealed class MainViewModel : ObservableObject
     public string DeleteFeedback
     {
         get => _deleteFeedback;
-        set => Set(ref _deleteFeedback, value);
+        set
+        {
+            if (Set(ref _deleteFeedback, value)) OnPropertyChanged(nameof(IsDeleteFeedbackEmpty));
+        }
     }
 
     /// <summary>Блок «Останьтесь с нами» — последние 5 секунд отсчёта.</summary>

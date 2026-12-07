@@ -26,6 +26,8 @@ public sealed class StoredSession
     public string Bio { get; set; } = "";
     public Dictionary<string, long> LastRead { get; set; } = new();
     public List<string> Contacts { get; set; } = new();
+    public bool NotificationsEnabled { get; set; } = true;
+    public bool SoundEnabled { get; set; } = true;
 
     [JsonIgnore]
     public string Token { get; set; } = "";

@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private readonly AudioPlayback _audio = new();
     private readonly DispatcherTimer _recordTimer;
     private Chat? _recordingChat;
+    private int _aboutClicks;
+    private OnyxNotificationWindow? _popup;
 
     private static readonly Dictionary<string, RadioButton> AvatarSwatches = new();
     private static readonly Dictionary<string, RadioButton> ThemeSwatches = new();
@@ -107,6 +109,16 @@ public partial class MainWindow : Window
         _audio.StateChanged += AudioStateChanged;
         _audio.Ended += AudioEnded;
         _audio.Failed += AudioFailed;
+
+        _vm.NotificationSoundRequested += PlayNotificationSound;
+        _vm.MessageNotificationRaised += ShowDesktopNotification;
+        Activated += (_, _) => _vm.WindowActive = true;
+        Deactivated += (_, _) => _vm.WindowActive = false;
+        Loaded += (_, _) =>
+        {
+            if (DateTime.Now is { Month: 12, Day: 2 })
+                _vm.Toast("Год назад мы начали заново. Спасибо, что остался.");
+        };
 
         SourceInitialized += (_, _) => ApplyTitleBar();
         Closed += (_, _) =>
@@ -1025,10 +1037,81 @@ public partial class MainWindow : Window
         LoginPasswordHint.Visibility = Visibility.Visible;
     }
 
+    // ---------- уведомления и пасхалки ----------
+
+    private void PlayNotificationSound()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "warm-wood.mp3");
+            AudioPlayback.PlayNotification(path);
+        }
+        catch
+        {
+            // звук не критичен
+        }
+    }
+
+    private void Notification_Click(object sender, MouseButtonEventArgs e) => _vm.OpenNotification();
+
+    private void ShowDesktopNotification()
+    {
+        try
+        {
+            _popup?.Close();
+            var popup = new OnyxNotificationWindow(
+                _vm.NotificationName, _vm.NotificationText,
+                _vm.NotificationAvatarKey, _vm.NotificationAvatarUrl);
+            popup.Clicked += () =>
+            {
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Show();
+                Activate();
+                _vm.OpenNotification();
+            };
+            popup.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_popup, popup)) _popup = null;
+            };
+            _popup = popup;
+            popup.Show();
+        }
+        catch
+        {
+            // уведомление не должно ронять клиент
+        }
+    }
+
+    private void NotificationsToggle_Click(object sender, RoutedEventArgs e)
+        => _vm.NotificationsEnabled = !_vm.NotificationsEnabled;
+
+    private void SoundToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _vm.SoundEnabled = !_vm.SoundEnabled;
+        if (_vm.SoundEnabled) PlayNotificationSound();
+    }
+
+    private void AboutLogo_Click(object sender, MouseButtonEventArgs e)
+    {
+        _aboutClicks++;
+        if (_aboutClicks < 7) return;
+        _aboutClicks = 0;
+        _vm.Toast("UltraChat жив.");
+    }
+
     // ---------- клавиши ----------
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.U
+            && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)
+            && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            _vm.Toast("UltraChat жив. Я всё ещё здесь.");
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.K && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
             if (_vm.IsChatsPage)

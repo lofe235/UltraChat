@@ -759,12 +759,12 @@
                         Visibility="{Binding SelectedChat.Messages.Count, Converter={StaticResource ZeroToVis}}">
                 <Border Width="86" Height="86" CornerRadius="26" HorizontalAlignment="Center"
                         Background="{DynamicResource RaiseBrush}" BorderBrush="{DynamicResource StrokeBrush}"
-                        BorderThickness="1">
+                        BorderThickness="1" Cursor="Hand" MouseLeftButtonUp="AboutLogo_Click">
                     <Image Source="Assets/onyx-logo-256.png" Width="50" Height="50"/>
                 </Border>
                 <TextBlock Text="Пока ни одного сообщения" FontSize="15" FontWeight="SemiBold"
                            HorizontalAlignment="Center" Margin="0,16,0,4"/>
-                <TextBlock Text="Напишите первым — начните разговор."
+                <TextBlock Text="{Binding EmptyChatHint}"
                            FontSize="12.5" Foreground="{DynamicResource Text2Brush}"
                            HorizontalAlignment="Center"/>
             </StackPanel>
@@ -1694,6 +1694,20 @@
                                                TextTrimming="CharacterEllipsis"/>
                                     <Button Style="{StaticResource DangerBtn}" Content="Выйти из аккаунта"
                                             Click="Logout_Click" HorizontalAlignment="Left" Padding="0,8" Margin="0,8,0,0"/>
+
+                                    <TextBlock Text="О приложении" Style="{StaticResource Section}" Margin="0,16,0,4"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image x:Name="AboutLogo" Source="Assets/onyx-logo-256.png"
+                                               Width="24" Height="24" Cursor="Hand"
+                                               MouseLeftButtonUp="AboutLogo_Click" VerticalAlignment="Center"/>
+                                        <StackPanel Margin="9,0,0,0">
+                                            <TextBlock Text="OnyxChat · ex-UltraChat" FontSize="11"
+                                                       Foreground="{DynamicResource Text2Brush}"/>
+                                            <TextBlock Text="build: onyx-ultra · v0.1.0" FontSize="9.5"
+                                                       Foreground="{DynamicResource Text3Brush}"
+                                                       ToolTip="Скучаю по UltraChat" Margin="0,1,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
@@ -1790,6 +1804,45 @@
                                     <Button Style="{StaticResource GhostBtn}" Content="Сбросить фон"
                                             Click="ClearChatBackground_Click" Margin="7,0,0,0"/>
                                 </StackPanel>
+
+                                <TextBlock Text="Уведомления" Style="{StaticResource Section}" Margin="0,18,0,6"/>
+                                <Border Background="{DynamicResource RaiseBrush}" CornerRadius="10" Padding="12,4">
+                                    <StackPanel>
+                                        <Grid Margin="0,5">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Уведомления" FontSize="12"/>
+                                                <TextBlock Text="Карточка в углу при новом сообщении"
+                                                           FontSize="10.5" Foreground="{DynamicResource Text3Brush}"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Style="{StaticResource GhostBtn}"
+                                                    x:Name="NotificationsToggleButton"
+                                                    Content="{Binding NotificationsButtonText}"
+                                                    Click="NotificationsToggle_Click"
+                                                    Padding="10,5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        </Grid>
+                                        <Border Height="1" Background="{DynamicResource StrokeBrush}" Margin="0,3"/>
+                                        <Grid Margin="0,5">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="Звук сообщения" FontSize="12"/>
+                                                <TextBlock Text="Тёплый деревянный сигнал"
+                                                           FontSize="10.5" Foreground="{DynamicResource Text3Brush}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Style="{StaticResource GhostBtn}"
+                                                    Content="{Binding SoundButtonText}"
+                                                    Click="SoundToggle_Click"
+                                                    Padding="10,5" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
 
@@ -2118,9 +2171,16 @@
                                         <TextBlock Text="Удаление начнётся через несколько секунд. Если передумали — нажмите «Остаться». По желанию расскажите, что вам не понравилось."
                                                    FontSize="11.5" Foreground="{DynamicResource Text2Brush}"
                                                    TextWrapping="Wrap" Margin="0,5,0,8"/>
-                                        <TextBox Style="{StaticResource Field}" Height="64" MaxLength="1000"
-                                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
-                                                 Text="{Binding DeleteFeedback, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <Grid>
+                                            <TextBox Style="{StaticResource Field}" Height="64" MaxLength="1000"
+                                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                                     Text="{Binding DeleteFeedback, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBlock Text="Например: в UltraChat было удобнее…"
+                                                       FontSize="11.5" Foreground="{DynamicResource Text3Brush}"
+                                                       Margin="12,10,12,0" IsHitTestVisible="False"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="{Binding IsDeleteFeedbackEmpty, Converter={StaticResource BoolToVis}}"/>
+                                        </Grid>
                                         <Button Style="{StaticResource PrimaryBtn}" Height="42"
                                                 Padding="20,0" Click="StayWithUs_Click" HorizontalAlignment="Left"
                                                 Margin="0,10,0,0">
@@ -2198,6 +2258,76 @@
                            HorizontalAlignment="Center"/>
             </StackPanel>
         </Grid>
+
+        <!-- ================= уведомление о сообщении ================= -->
+        <Border Grid.ColumnSpan="4" x:Name="NotificationCard" Panel.ZIndex="40"
+                Width="336" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,18,18,0" Background="{DynamicResource Raise2Brush}"
+                BorderBrush="{DynamicResource Stroke2Brush}" BorderThickness="1" CornerRadius="4"
+                Padding="12,10,12,11" Cursor="Hand" MouseLeftButtonUp="Notification_Click"
+                Visibility="{Binding NotificationVisible, Converter={StaticResource BoolToVis}}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270"
+                                  Opacity="0.45" Color="#000000"/>
+            </Border.Effect>
+            <Border.RenderTransform>
+                <TranslateTransform X="24"/>
+            </Border.RenderTransform>
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding NotificationVisible}" Value="True">
+                            <DataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1"
+                                                         Duration="0:0:0.18"/>
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                         From="24" To="0" Duration="0:0:0.26">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </DataTrigger.EnterActions>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel>
+                <Grid Margin="0,0,0,9">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="Assets/onyx-logo-256.png" Width="14" Height="14" VerticalAlignment="Center"/>
+                        <TextBlock Text="OnyxChat" FontSize="10.5" Margin="6,0,0,0"
+                                   Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="сейчас" FontSize="10.5" HorizontalAlignment="Right"
+                               Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="46" Height="46" VerticalAlignment="Top">
+                        <Border CornerRadius="23" Background="{Binding NotificationAvatarKey, Converter={StaticResource AvatarBrush}}"/>
+                        <Border CornerRadius="23" Panel.ZIndex="2"
+                                Background="{Binding NotificationAvatarUrl, Converter={StaticResource PhotoBrush}}"
+                                Visibility="{Binding NotificationAvatarUrl, Converter={StaticResource NotEmptyToVis}}"/>
+                        <TextBlock Text="{Binding NotificationInitials}" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="#EFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding NotificationName}" FontSize="13" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding NotificationText}" FontSize="12" Margin="0,3,0,0"
+                                   Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"
+                                   MaxHeight="36" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
 
         <!-- ================= тост ================= -->
         <Border Grid.ColumnSpan="4" x:Name="ToastBar" Background="{DynamicResource Raise2Brush}"

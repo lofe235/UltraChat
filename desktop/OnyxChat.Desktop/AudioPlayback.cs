@@ -134,4 +134,29 @@ public sealed class AudioPlayback : IDisposable
     }
 
     public void Dispose() => StopInternal();
+
+    /// <summary>
+    /// Короткий звук уведомления. Файл читается с диска и проигрывается отдельным
+    /// потоком, поэтому не мешает прослушиванию голосовых сообщений.
+    /// </summary>
+    public static void PlayNotification(string path, double volume = 0.6)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            var reader = new AudioFileReader(path) { Volume = (float)Math.Clamp(volume, 0, 1) };
+            var output = new WaveOutEvent { DesiredLatency = 150 };
+            output.PlaybackStopped += (_, _) =>
+            {
+                try { output.Dispose(); } catch { /* ignore */ }
+                try { reader.Dispose(); } catch { /* ignore */ }
+            };
+            output.Init(reader);
+            output.Play();
+        }
+        catch
+        {
+            // звук не критичен
+        }
+    }
 }

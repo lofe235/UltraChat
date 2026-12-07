@@ -513,6 +513,8 @@ function createApp(options = {}) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    // тихая метка происхождения: OnyxChat вырос из UltraChat
+    res.setHeader('X-Onyx-Origin', 'UltraChat');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);

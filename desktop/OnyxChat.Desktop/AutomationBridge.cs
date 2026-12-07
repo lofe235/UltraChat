@@ -235,6 +235,22 @@ public partial class MainWindow
                     _vm.Send();
                     break;
 
+                case "notify":
+                    _vm.PreviewNotification(Arg("name"), Arg("text"));
+                    break;
+
+                case "scrollSettings":
+                {
+                    ScrollViewer target = _vm.SettingsTab switch
+                    {
+                        "appearance" => AppearanceTabPanel,
+                        "security" => SecurityTabPanel,
+                        _ => ProfileTabPanel,
+                    };
+                    target.ScrollToEnd();
+                    break;
+                }
+
                 default:
                     throw new InvalidOperationException($"неизвестный метод '{method}'");
             }

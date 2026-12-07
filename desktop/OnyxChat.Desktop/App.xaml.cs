@@ -9,6 +9,20 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        try
+        {
+            Directory.CreateDirectory(SessionStore.RootDir);
+            var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+            File.AppendAllText(
+                Path.Combine(SessionStore.RootDir, "onyx.log"),
+                $"[{DateTime.Now:O}] OnyxChat {version} starting\n" +
+                $"[{DateTime.Now:O}] ultra-compat: on\n");
+        }
+        catch
+        {
+            // лог не критичен
+        }
+
         DispatcherUnhandledException += (_, args) =>
         {
             try
