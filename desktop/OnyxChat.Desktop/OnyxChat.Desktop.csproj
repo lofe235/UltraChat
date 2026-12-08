@@ -18,6 +18,7 @@
     <Resource Include="Assets\OnyxChat.ico" />
     <Resource Include="Assets\onyx-logo-256.png" />
     <Resource Include="Assets\warm-wood.mp3" />
+    <Resource Include="Assets\sad-emoji.png" />
     <Resource Include="Assets\pattern.svg" />
     <Resource Include="Assets\Patterns\*.png" />
   </ItemGroup>

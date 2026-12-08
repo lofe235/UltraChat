@@ -2050,7 +2050,7 @@
 
                     <!-- левая колонка: объяснение и шаги -->
                     <StackPanel Margin="0,0,56,0">
-                        <Image Source="{StaticResource SadFaceImage}" Width="64" Height="64"
+                        <Image Source="Assets/sad-emoji.png" Width="64" Height="64"
                                HorizontalAlignment="Left"/>
                         <TextBlock Text="Удаление аккаунта" FontSize="34" FontWeight="Bold"
                                    TextWrapping="Wrap" Margin="0,18,0,0"/>
@@ -2158,17 +2158,16 @@
                                 <TextBlock Text="{Binding DeletePressHint}" FontSize="12"
                                            Foreground="{DynamicResource Text2Brush}" Margin="0,4,0,0"/>
 
-                                <!-- последние 5 секунд: удержание -->
-                                <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="12" Padding="14,12" Margin="0,12,0,0"
-                                        Visibility="{Binding DeleteRetentionVisible, Converter={StaticResource BoolToVis}}">
+                                <!-- форма отзыва видна всё время, пока идёт удаление -->
+                                <Border Background="{DynamicResource AmberDimBrush}" CornerRadius="12" Padding="14,12" Margin="0,12,0,0">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
-                                            <Image Source="{StaticResource SadFaceImage}" Width="22" Height="22"
+                                            <Image Source="Assets/sad-emoji.png" Width="22" Height="22"
                                                    VerticalAlignment="Center" Margin="0,0,8,0"/>
                                             <TextBlock Text="Останьтесь с нами" FontSize="15" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource Amber2Brush}" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <TextBlock Text="Удаление начнётся через несколько секунд. Если передумали — нажмите «Остаться». По желанию расскажите, что вам не понравилось."
+                                        <TextBlock Text="Передумали — нажмите «Остаться». По желанию расскажите, что вам не понравилось."
                                                    FontSize="11.5" Foreground="{DynamicResource Text2Brush}"
                                                    TextWrapping="Wrap" Margin="0,5,0,8"/>
                                         <Grid>
@@ -2186,7 +2185,7 @@
                                                 Margin="0,10,0,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="Остаться" VerticalAlignment="Center"/>
-                                                <Image Source="{StaticResource SadFaceImage}" Width="18" Height="18"
+                                                <Image Source="Assets/sad-emoji.png" Width="18" Height="18"
                                                        Margin="8,0,0,0" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
